@@ -1,0 +1,71 @@
+/**
+ * Deterministic sensitive-data sanitizer v0.2.0 (0 AI token cost, 100% local).
+ * Redacts Bearer/Basic auth, JWTs, cloud/VCS API keys, URL creds, query/hash secrets, JSON secrets, and emails.
+ */
+
+const PATTERNS = [
+  { name: "bearer", regex: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, replacement: "Bearer [REDACTED]" },
+  { name: "basic_auth", regex: /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, replacement: "Basic [REDACTED]" },
+  { name: "url_creds", regex: /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi, replacement: "$1[REDACTED_CREDS]@" },
+  { name: "jwt", regex: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, replacement: "[REDACTED_JWT]" },
+  { name: "provider_keys", regex: /\b(?:(?:sk|pk|rk)_(?:live|test|proj)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, replacement: "[REDACTED_API_KEY]" },
+  { name: "query_or_hash_secret", regex: /([?&#](?:token|id_token|access_token|refresh_token|api_?key|secret|password|passwd|auth|code|session|sid|key)=)[^&#\s]+/gi, replacement: "$1[REDACTED]" },
+  { name: "json_secret", regex: /("(?:password|passwd|secret|token|access_token|refresh_token|apiKey|api_key|authorization)"\s*:\s*")[^"]+(")/gi, replacement: "$1[REDACTED]$2" },
+  { name: "email", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: "[REDACTED_EMAIL]" }
+];
+
+export function sanitizeText(input) {
+  if (input == null) return "";
+  let out = String(input);
+  for (const p of PATTERNS) {
+    out = out.replace(p.regex, p.replacement);
+  }
+  return out;
+}
+
+export function sanitizeSnapshot(raw, { includeScreenshot = false } = {}) {
+  const safe = raw || {};
+  const width = Math.max(1, Math.trunc(Number(safe.viewport?.width) || 1280));
+  const height = Math.max(1, Math.trunc(Number(safe.viewport?.height) || 800));
+  return {
+    capturedAt: safe.capturedAt || new Date().toISOString(),
+    url: sanitizeText(safe.url || ""),
+    title: sanitizeText(safe.title || ""),
+    viewport: { width, height },
+    userAgent: sanitizeText(safe.userAgent || ""),
+    consoleErrors: (safe.consoleErrors || []).slice(-30).map((e) => ({
+      at: e.at || "",
+      ts: Number(e.ts) || 0,
+      kind: e.kind || "console.error",
+      message: sanitizeText(e.message || "").slice(0, 600)
+    })),
+    failedRequests: (safe.failedRequests || []).slice(-30).map((r) => ({
+      at: r.at || "",
+      ts: Number(r.ts) || 0,
+      transport: r.transport || "fetch",
+      method: (r.method || "GET").toUpperCase(),
+      url: sanitizeText(r.url || ""),
+      status: Number(r.status) || 0,
+      durationMs: Math.max(0, Math.trunc(Number(r.durationMs) || 0)),
+      error: sanitizeText(r.error || "").slice(0, 300),
+      responseBody: sanitizeText(r.responseBody || "").slice(0, 1024)
+    })),
+    clickTrail: (safe.clickTrail || []).slice(-15).map((c) => ({
+      at: c.at || "",
+      ts: Number(c.ts) || 0,
+      action: c.action || "click",
+      selector: sanitizeText(c.selector || ""),
+      locator: c.locator ? {
+        kind: String(c.locator.kind || "css"),
+        value: sanitizeText(c.locator.value || "").slice(0, 120),
+        role: sanitizeText(c.locator.role || "").slice(0, 40)
+      } : null,
+      tag: (c.tag || "").toLowerCase(),
+      label: sanitizeText(c.label || "").replace(/[\r\n\u2028\u2029]+/g, " ").slice(0, 80),
+      value: c.value != null ? sanitizeText(c.value).slice(0, 120) : undefined,
+      x: typeof c.x === "number" ? Math.max(0, Math.round(c.x)) : undefined,
+      y: typeof c.y === "number" ? Math.max(0, Math.round(c.y)) : undefined
+    })),
+    screenshotDataUrl: includeScreenshot ? (safe.screenshotDataUrl || null) : null
+  };
+}

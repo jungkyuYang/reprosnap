@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ReproSnap — 1-Click Browser Bug to Claude Code / Cursor &amp; Playwright Repro</title>
+  <meta name="description" content="Capture console errors, failed fetch/XHR payloads, and semantic click trails locally with zero AI token cost. Export 1-click AI coding agent prompts and executable Playwright repro specs." />
+  <style>
+    :root { --bg:#070d1a; --card:#0f172a; --border:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#3b82f6; --accent2:#38bdf8; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+    .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 64px; }
+    nav { display:flex; justify-content:space-between; align-items:center; padding-bottom:36px; }
+    .logo { font-weight:800; font-size:19px; letter-spacing:-.03em; display:flex; align-items:center; gap:8px; }
+    .dot { width:10px; height:10px; border-radius:999px; background:#ef4444; box-shadow:0 0 12px #ef4444; }
+    .pill { font-size:12px; color:var(--accent2); background:#0c1f3f; border:1px solid #1d4ed8; padding:4px 10px; border-radius:999px; font-weight:600; }
+    .hero { text-align:center; max-width:760px; margin:0 auto 48px; }
+    h1 { font-size:clamp(30px,5vw,48px); line-height:1.12; letter-spacing:-.035em; margin:16px 0 14px; }
+    .hero p { color:var(--muted); font-size:17px; margin-bottom:24px; }
+    .cta-row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+    .btn { padding:12px 22px; border-radius:9px; font-weight:700; font-size:14px; text-decoration:none; border:1px solid var(--border); color:var(--text); background:var(--card); cursor:pointer; }
+    .btn.primary { background:var(--accent); border-color:#60a5fa; color:#fff; }
+    .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-bottom:44px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    .card h3 { font-size:16px; margin-bottom:6px; }
+    .card p { font-size:13.5px; color:var(--muted); }
+    .demo { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; margin-bottom:48px; }
+    .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+    .tab { padding:6px 12px; border-radius:7px; font-size:12.5px; font-weight:600; background:#1e293b; color:var(--muted); border:1px solid transparent; cursor:pointer; }
+    .tab.active { background:#172554; color:#93c5fd; border-color:#3b82f6; }
+    pre { background:#020617; border:1px solid var(--border); border-radius:9px; padding:16px; overflow-x:auto; font-size:12.5px; color:#e2e8f0; line-height:1.5; }
+    .pricing { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:20px; }
+    .price-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; }
+    .price-card.featured { border-color:var(--accent); box-shadow:0 0 0 1px rgba(59,130,246,.35); }
+    .price { font-size:32px; font-weight:800; margin:10px 0; }
+    .price span { font-size:14px; font-weight:500; color:var(--muted); }
+    ul { list-style:none; margin:14px 0 20px; }
+    li { font-size:13.5px; color:#cbd5e1; margin-bottom:7px; }
+    li::before { content:"✓ "; color:var(--accent2); font-weight:700; }
+    footer { text-align:center; color:#64748b; font-size:12.5px; margin-top:48px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <div class="logo"><span class="dot"></span> ReproSnap</div>
+      <span class="pill">100% Local-First · $0 AI API Cost</span>
+    </nav>
+
+    <section class="hero">
+      <span class="pill">Stop paying $149/mo for console logs</span>
+      <h1>Turn any browser bug into a Playwright repro &amp; AI Agent prompt in 1 click.</h1>
+      <p>ReproSnap captures console errors, failed fetch/XHR payloads, and semantic click trails locally in Chrome MV3—redacting tokens automatically—and sends them straight to Claude Code, Cursor, or Codex.</p>
+      <div class="cta-row">
+        <a href="#pricing" class="btn primary">Get ReproSnap Free</a>
+        <a href="#demo" class="btn">See Live Output</a>
+      </div>
+    </section>
+
+    <section class="grid3">
+      <div class="card">
+        <h3>Zero-Copy Local Agent Bridge</h3>
+        <p>Click once to write sanitized <code>bug-context.md</code> and <code>repro.spec.ts</code> straight into <code>.reprosnap/latest/</code> in your repo.</p>
+      </div>
+      <div class="card">
+        <h3>Privacy-First Secret Redaction</h3>
+        <p>Automatically strips Bearer/Basic auth, JWTs, GitHub/AWS/OpenAI keys, OAuth hash tokens, and emails before anything leaves your tab.</p>
+      </div>
+      <div class="card">
+        <h3>Deterministic Causal Chain</h3>
+        <p>Auto-correlates Click → Failed XHR/Fetch (with 1KB error body) → Console Error without burning a single LLM token.</p>
+      </div>
+    </section>
+
+    <section id="demo" class="demo">
+      <div class="tabs">
+        <button class="tab active" onclick="showTab('md', this)">Claude / Cursor Bundle (.md)</button>
+        <button class="tab" onclick="showTab('pw', this)">Playwright Repro (.spec.ts)</button>
+      </div>
+      <pre id="demoCode"># Bug Reproduction Bundle (ReproSnap v0.3)
+
+- **URL**: https://app.example.com/checkout
+- **Viewport**: 1440x900
+- **Trigger Chain (Auto-Correlated)**: Click "Pay Now" -> POST /api/orders -> 500 (142ms) -> TypeError: Cannot read 'orderId'
+
+## 1. Console & Runtime Errors (1)
+1. `[console.error]` TypeError: Cannot read properties of undefined (reading 'orderId')
+
+## 2. Failed Network Requests (1)
+1. `[xhr] POST 500` https://api.example.com/orders (142ms)
+   - Response: `{"error":"COUPON_EXPIRED","token":"[REDACTED]"}`
+
+## 3. Interaction Trail (2 steps)
+1. Fill `input[placeholder]` with `SAVE20` ("Coupon code")
+2. Click `button#pay` ("Pay Now")</pre>
+    </section>
+
+    <section id="pricing">
+      <h2 style="text-align:center;font-size:26px;margin-bottom:8px;">Simple, Developer-Friendly Pricing</h2>
+      <p style="text-align:center;color:var(--muted);font-size:14px;margin-bottom:24px;">No $149/mo team paywalls. No per-seat tax.</p>
+      <div class="pricing">
+        <div class="price-card">
+          <h3>Free</h3>
+          <div class="price">$0 <span>/ forever</span></div>
+          <ul>
+            <li>Unlimited local bug snapshots</li>
+            <li>Console + Fetch/XHR 4xx/5xx payload capture</li>
+            <li>1-click Markdown &amp; Playwright `.spec.ts` copy</li>
+            <li>Automatic local secret &amp; PII redaction</li>
+          </ul>
+          <a href="#" class="btn" style="display:block;text-align:center;">Install Chrome Extension</a>
+        </div>
+        <div class="price-card featured">
+          <h3>Pro Indie (Early Bird)</h3>
+          <div class="price">$49 <span>one-time lifetime (or $9/mo)</span></div>
+          <ul>
+            <li>Everything in Free</li>
+            <li>1-click Local Coding Agent Bridge (<code>.reprosnap/latest/</code>)</li>
+            <li>Click-annotated screenshot + offline HTML team reports</li>
+            <li>1-click GitHub / Linear / Jira issue sync</li>
+          </ul>
+          <a href="#" class="btn primary" style="display:block;text-align:center;">Get Lifetime Access — $49</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>ReproSnap · Built for AI-Native Frontend &amp; Full-Stack Engineers · Strict CSP &amp; MV3 Compliant</footer>
+  </div>
+
+  <script>
+    const SAMPLES = {
+      md: document.getElementById("demoCode").textContent,
+      pw: `import { test, expect } from '@playwright/test';\n\ntest('repro captured by ReproSnap', async ({ page }) => {\n  const consoleErrors: string[] = [];\n  const failedResponses: string[] = [];\n\n  page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });\n  page.on('response', (res) => { if (res.status() >= 400) failedResponses.push(\`\${res.status()} \${res.url()}\`); });\n\n  await page.setViewportSize({ width: 1440, height: 900 });\n  await page.goto("https://app.example.com/checkout", { waitUntil: 'domcontentloaded' });\n\n  await page.getByPlaceholder("Coupon code").first().fill("SAVE20");\n  await page.getByRole("button", { name: "Pay Now" }).first().click();\n\n  expect(consoleErrors).toEqual([]);\n  expect(failedResponses).toEqual([]);\n});`
+    };
+    function showTab(key, btn) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("demoCode").textContent = SAMPLES[key];
+    }
+  </script>
+</body>
+</html>

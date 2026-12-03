@@ -1,0 +1,139 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { sanitizeText, sanitizeSnapshot } from "../src/core/sanitizer.js";
+import { generateAgentMarkdown, generatePlaywrightSpec, buildGitHubIssueUrl, buildCausalChain, generateHtmlReport } from "../src/core/bundle-generator.js";
+import { createBridgeServer } from "../bin/reprosnap-bridge.mjs";
+
+test("sanitizeText redacts Bearer, Basic, URL creds, JWT, cloud/VCS keys, hash/query/JSON secrets, and emails", () => {
+  const jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+  const raw = [
+    "Bearer secretToken123456",
+    "Basic dXNlcjpwYXNzMTIzNA==",
+    "https://admin:superpass@staging.app.com/login#access_token=oauth999&sid=sess888",
+    `jwt=${jwt}`,
+    "ghp_1234567890abcdefghijklmnop",
+    "AKIAIOSFODNN7EXAMPLE",
+    "{\"password\":\"hunter2\",\"token\":\"tok123\"}",
+    "dev@example.com"
+  ].join(" | ");
+  const clean = sanitizeText(raw);
+
+  for (const leaked of ["secretToken123456", "dXNlcjpwYXNzMTIzNA==", "superpass", "oauth999", "sess888", "eyJhbGciOiJIUzI1NiIs", "ghp_1234567890", "AKIAIOSFODNN7EXAMPLE", "hunter2", "tok123", "dev@example.com"]) {
+    assert.ok(!clean.includes(leaked), `Expected secret to be redacted: ${leaked}`);
+  }
+});
+
+test("generateAgentMarkdown sanitizes userNote, includes XHR error responseBody, and builds causal trigger chain", () => {
+  const now = Date.now();
+  const md = generateAgentMarkdown({
+    capturedAt: "2026-12-03T13:05:00Z",
+    url: "https://app.example.com/checkout#id_token=leak777",
+    title: "Checkout",
+    viewport: { width: 1440, height: 900 },
+    clickTrail: [{ ts: now - 500, action: "click", selector: "#pay", locator: { kind: "role", role: "button", value: "Pay Now" }, label: "Pay Now" }],
+    failedRequests: [{ ts: now - 200, transport: "xhr", method: "post", url: "https://api.example.com/pay", status: 500, durationMs: 142, responseBody: "{\"error\":\"insufficient_balance\",\"token\":\"secret_tok\"}" }],
+    consoleErrors: [{ ts: now, kind: "console.error", message: "TypeError: Cannot read 'orderId'" }]
+  }, "Contact me at owner@test.io with Bearer mySecretToken999");
+
+  assert.ok(!md.includes("leak777"));
+  assert.ok(!md.includes("secret_tok"));
+  assert.ok(!md.includes("owner@test.io"));
+  assert.ok(!md.includes("mySecretToken999"));
+  assert.match(md, /Trigger Chain \(Auto-Correlated\)/);
+  assert.match(md, /\[xhr\] POST 500/);
+  assert.match(md, /insufficient_balance/);
+});
+
+test("generatePlaywrightSpec prevents code injection and emits semantic Playwright locators", () => {
+  const spec = generatePlaywrightSpec({
+    url: "https://app.example.com/cart'\nprocess.exit(1);//",
+    viewport: { width: "1280; process.exit(1)", height: 720 },
+    clickTrail: [
+      { action: "fill", selector: "input", locator: { kind: "placeholder", value: "Coupon code" }, label: "Coupon\nprocess.exit(1)", value: "SAVE20" },
+      { action: "click", selector: "button", locator: { kind: "role", role: "button", value: "Checkout" }, label: "Checkout" }
+    ]
+  });
+
+  // Malicious newline injection must never become an executable top-level statement
+  assert.ok(!spec.includes("\nprocess.exit(1)"));
+  assert.match(spec, /width: 1280, height: 720/);
+  assert.match(spec, /page\.getByPlaceholder\("Coupon code"\)\.first\(\)\.fill\("SAVE20"\)/);
+  assert.match(spec, /page\.getByRole\("button", \{ name: "Checkout" \}\)\.first\(\)\.click\(\)/);
+});
+
+test("buildGitHubIssueUrl rejects path traversal and accepts valid owner/repo", () => {
+  assert.throws(() => buildGitHubIssueUrl("../../evil/path", {}), /Invalid GitHub repository slug/);
+  const url = buildGitHubIssueUrl("jungkyuYang/reprosnap", {
+    url: "https://example.com?api_key=leak123",
+    consoleErrors: [{ kind: "window.onerror", message: "ReferenceError: foo is not defined" }]
+  });
+  assert.ok(url.startsWith("https://github.com/jungkyuYang/reprosnap/issues/new?title="));
+  assert.ok(!url.includes("leak123"));
+});
+
+test("sanitizeSnapshot excludes screenshotDataUrl by default unless opted in", () => {
+  const raw = { screenshotDataUrl: "data:image/png;base64,AAA" };
+  assert.equal(sanitizeSnapshot(raw).screenshotDataUrl, null);
+  assert.equal(sanitizeSnapshot(raw, { includeScreenshot: true }).screenshotDataUrl, "data:image/png;base64,AAA");
+});
+
+test("manifest.json is CWS-compliant MV3 without <all_urls> or web_accessible_resources and includes all icons", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8"));
+  assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage"]);
+  assert.equal(manifest.content_scripts, undefined);
+  assert.equal(manifest.web_accessible_resources, undefined);
+  for (const sz of ["16", "48", "128"]) {
+    assert.ok(fs.existsSync(path.resolve(manifest.icons[sz])), `Missing icon ${sz}`);
+  }
+});
+
+test("generateHtmlReport escapes XSS payloads and embeds sanitized causal chain & Playwright spec", () => {
+  const html = generateHtmlReport({
+    url: "https://app.example.com/pay",
+    title: "<script>alert(1)</script>",
+    consoleErrors: [{ ts: 2000, kind: "console.error", message: "<img src=x onerror=alert(2)> Bearer leak999" }]
+  }, { userNote: "<b>note</b>", annotatedScreenshotDataUrl: "javascript:alert(3)" });
+
+  assert.ok(!html.includes("<script>alert(1)</script>"));
+  assert.ok(!html.includes("<img src=x onerror=alert(2)>"));
+  assert.ok(!html.includes("leak999"));
+  assert.ok(!html.includes("javascript:alert(3)"));
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html, /Playwright Reproduction Spec/);
+});
+
+test("reprosnap-bridge /ingest writes sanitized bug-context.md, repro.spec.ts, and snapshot.json", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "reprosnap-bridge-"));
+  const server = createBridgeServer({ outDir: tmpDir });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/ingest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        note: "Failed with Bearer secret12345",
+        snapshot: {
+          url: "https://staging.example.com/pay",
+          consoleErrors: [{ ts: 1000, kind: "console.error", message: "Payment timeout" }]
+        }
+      })
+    });
+    const data = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(data.ok, true);
+    const md = fs.readFileSync(path.join(tmpDir, "bug-context.md"), "utf8");
+    assert.ok(!md.includes("secret12345"));
+    assert.match(md, /Payment timeout/);
+    assert.ok(fs.existsSync(path.join(tmpDir, "repro.spec.ts")));
+    assert.ok(fs.existsSync(path.join(tmpDir, "snapshot.json")));
+  } finally {
+    server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
