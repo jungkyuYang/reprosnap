@@ -83,6 +83,7 @@ test("sanitizeSnapshot excludes screenshotDataUrl by default unless opted in", (
 test("manifest.json is CWS-compliant MV3 without <all_urls> or web_accessible_resources and includes all icons", () => {
   const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8"));
   assert.equal(manifest.manifest_version, 3);
+  assert.ok(manifest.description.length <= 132, `CWS description limit is 132 chars, got ${manifest.description.length}`);
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage"]);
   assert.equal(manifest.content_scripts, undefined);
   assert.equal(manifest.web_accessible_resources, undefined);
