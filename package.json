@@ -1,10 +1,11 @@
 {
   "name": "reprosnap",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "One-click Chrome MV3 bug capture to AI-Agent-ready context bundle & executable Playwright repro spec (zero AI token cost).",
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "pack": "node scripts/pack-cws.mjs"
   }
 }
