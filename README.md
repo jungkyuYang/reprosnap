@@ -14,6 +14,7 @@
 
 ## Install (1-Click)
 - **Chrome Web Store (Recommended)**: [Install ReproSnap from Chrome Web Store](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
+- **MV3 Architecture Deep Dive**: [How to Turn Any Browser Bug into a Runnable Playwright Test and AI Debug Context](https://trendsbehind.blogspot.com/2026/12/how-to-turn-any-browser-bug-into.html)
 - **Local Unpacked (Development)**:
   1. Clone this repository (`git clone https://github.com/jungkyuYang/reprosnap.git`)
   2. Open `chrome://extensions` and enable **Developer mode**
