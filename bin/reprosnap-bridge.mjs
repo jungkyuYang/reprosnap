@@ -13,9 +13,35 @@ import path from "node:path";
 import { sanitizeSnapshot } from "../src/core/sanitizer.js";
 import { generateAgentMarkdown, generatePlaywrightSpec } from "../src/core/bundle-generator.js";
 
-export function createBridgeServer({ outDir = path.resolve(process.cwd(), ".reprosnap", "latest") } = {}) {
+const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MiB
+
+export function isAllowedOrigin(origin) {
+  if (!origin) return true; // Local CLI / non-browser requests
+  return (
+    /^chrome-extension:\/\/[a-z]{32}$/i.test(origin) ||
+    /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)
+  );
+}
+
+export function createBridgeServer({
+  outDir = path.resolve(process.cwd(), ".reprosnap", "latest"),
+  maxBodyBytes = DEFAULT_MAX_BODY_BYTES,
+} = {}) {
   return http.createServer((req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
+    const origin = req.headers?.origin ? String(req.headers.origin) : "";
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Vary", "Origin");
+
+    if (!isAllowedOrigin(origin)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "Forbidden origin" }));
+      return;
+    }
+
+    if (origin) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+    }
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
     res.setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
 
@@ -32,13 +58,27 @@ export function createBridgeServer({ outDir = path.resolve(process.cwd(), ".repr
     }
 
     if (req.method === "POST" && req.url === "/ingest") {
-      let body = "";
+      const chunks = [];
+      let totalBytes = 0;
+      let tooLarge = false;
+
       req.on("data", (chunk) => {
-        body += chunk;
-        if (body.length > 5 * 1024 * 1024) req.destroy();
+        if (tooLarge) return;
+        totalBytes += chunk.length;
+        if (totalBytes > maxBodyBytes) {
+          tooLarge = true;
+          res.writeHead(413, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Payload too large" }));
+          req.resume();
+          return;
+        }
+        chunks.push(chunk);
       });
+
       req.on("end", () => {
+        if (tooLarge || res.writableEnded) return;
         try {
+          const body = Buffer.concat(chunks).toString("utf8");
           const parsed = JSON.parse(body || "{}");
           const snapshot = sanitizeSnapshot(parsed.snapshot || parsed, { includeScreenshot: false });
           const note = String(parsed.note || "");

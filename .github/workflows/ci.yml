@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "ux/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run automated tests
+        run: npm test
+      - name: Build Chrome Web Store package
+        run: npm run pack
+      - name: Verify CWS zip artifact exists
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          test -f "dist/reprosnap-v${VERSION}.zip"
+          ls -lh "dist/reprosnap-v${VERSION}.zip"
