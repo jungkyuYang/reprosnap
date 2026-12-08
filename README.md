@@ -20,6 +20,9 @@
   2. Open `chrome://extensions` and enable **Developer mode**
   3. Click **Load unpacked** and select the cloned repository directory
 
+## Capture your first report
+For your first report, open ReproSnap on a web page before the problem happens. Return to the same page, repeat the problem, and reopen ReproSnap. Choose **Copy bug report** and paste into a ticket or chat. A page reload starts a new page session. Downloadable reports, GitHub drafts and the optional local bridge are under **More report options**.
+
 ## Local Zero-Copy Bridge (Optional)
 Run the local bridge inside your project so 1 click in ReproSnap writes `.reprosnap/latest/bug-context.md` and `.reprosnap/latest/repro.spec.ts` directly for your coding agent:
 ```bash
@@ -28,6 +31,6 @@ node bin/reprosnap-bridge.mjs
 
 ## Run Automated Tests & Package for CWS
 ```bash
-npm test      # 8/8 unit & security tests (sanitizer, Playwright injection, MV3 manifest, local bridge)
-npm run pack  # deterministic POSIX-path Chrome Web Store zip -> dist/reprosnap-v0.3.0.zip
+npm test      # popup states, redaction, export formats, MV3 manifest and local bridge
+npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.1.zip
 ```

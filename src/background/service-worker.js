@@ -18,6 +18,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         screenshotDataUrl = null;
       }
 
+      let recordingAvailable = false;
       let telemetry = {
         capturedAt: new Date().toISOString(),
         url: tab.url || "",
@@ -41,12 +42,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           world: "MAIN",
           func: () => (typeof window.__REPROSNAP_COLLECT__ === "function" ? window.__REPROSNAP_COLLECT__() : null)
         });
-        if (result) telemetry = result;
+        if (result) {
+          telemetry = result;
+          recordingAvailable = true;
+        }
       } catch {
         // Fallback for restricted chrome:// pages
       }
 
-      sendResponse({ ok: true, snapshot: { ...telemetry, screenshotDataUrl } });
+      sendResponse({ ok: true, recordingAvailable, snapshot: { ...telemetry, screenshotDataUrl } });
     } catch (err) {
       sendResponse({ ok: false, error: err?.message || "Capture failed" });
     }

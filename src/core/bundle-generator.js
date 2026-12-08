@@ -37,7 +37,7 @@ export function generateAgentMarkdown(rawSnapshot, userNote = "") {
   const chain = buildCausalChain(s);
 
   const lines = [
-    `# Bug Reproduction Bundle (ReproSnap v0.2)`,
+    `# Bug report (ReproSnap)`,
     ``,
     `- **URL**: ${s.url || "(unknown)"}`,
     `- **Title**: ${s.title || "(untitled)"}`,

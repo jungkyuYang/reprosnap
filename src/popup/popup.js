@@ -3,9 +3,20 @@ import { generateAgentMarkdown, generatePlaywrightSpec, buildGitHubIssueUrl, gen
 
 let rawSnapshot = null;
 let annotatedDataUrl = null;
+let primaryAction = null;
 
 const $ = (id) => document.getElementById(id);
 const setStatus = (msg) => { $("status").textContent = msg; };
+
+function showAction(title, hint, label, action) {
+  $("heading").textContent = title;
+  $("hint").textContent = hint;
+  $("primaryBtn").textContent = label;
+  primaryAction = action;
+  $("primaryBtn").disabled = false;
+}
+
+$("primaryBtn").addEventListener("click", () => primaryAction?.());
 
 function renderAnnotatedPreview(snapshot) {
   if (!snapshot?.screenshotDataUrl) return;
@@ -40,7 +51,7 @@ function renderAnnotatedPreview(snapshot) {
     });
 
     annotatedDataUrl = canvas.toDataURL("image/png");
-    $("previewWrap").hidden = false;
+    $("incShot").disabled = false;
   };
   img.src = snapshot.screenshotDataUrl;
 }
@@ -52,21 +63,27 @@ async function init() {
   } catch {}
 
   chrome.runtime.sendMessage({ type: "REPROSNAP_CAPTURE_TAB" }, (res) => {
-    if (chrome.runtime.lastError) {
-      setStatus(`Extension error: ${chrome.runtime.lastError.message}`);
-      return;
-    }
-    if (!res || !res.ok) {
-      setStatus(res?.error || "Failed to capture tab.");
+    if (chrome.runtime.lastError || !res?.ok || !res.snapshot) {
+      showAction("Couldn’t read this tab", "Switch to the web page you want to report, then try again.", "Try again", () => location.reload());
       return;
     }
     rawSnapshot = res.snapshot;
     const safe = sanitizeSnapshot(rawSnapshot);
-    $("errCount").textContent = String(safe.consoleErrors.length);
-    $("netCount").textContent = String(safe.failedRequests.length);
-    $("clickCount").textContent = String(safe.clickTrail.length);
+    const errors = safe.consoleErrors.length, requests = safe.failedRequests.length, steps = safe.clickTrail.length;
+    $("reportOptions").hidden = false;
+    if (!res.recordingAvailable) {
+      showAction("Page details only", "Chrome blocked recording on this tab. Open ReproSnap on a regular web page to record steps.", "Copy page details", copyReport);
+    } else if (errors + requests + steps === 0) {
+      showAction("Ready to record", "Return to this page, repeat the problem, then open ReproSnap again.", "Return to page", () => window.close());
+      $("copyAgentBtn").before($("noteField"));
+      $("copyAgentBtn").hidden = false;
+    } else {
+      $("counts").textContent = [[steps,"step"],[errors,"error"],[requests,"failed request"]]
+        .map(([n,text]) => n+" "+text+(n===1?"":"s")).join(" · ");
+      $("counts").hidden = false;
+      showAction("Your bug report is ready", "Copy the report and paste it into a ticket or chat.", "Copy bug report", copyReport);
+    }
     renderAnnotatedPreview(rawSnapshot);
-    setStatus("Snapshot ready (tokens & secrets redacted locally).");
   });
 }
 
@@ -92,19 +109,22 @@ $("sendAgentBtn").addEventListener("click", async () => {
     if (!res.ok || !data.ok) throw new Error(data.error || "Bridge rejected payload");
     setStatus("Sent to .reprosnap/latest/ (bug-context.md + repro.spec.ts)!");
   } catch {
-    setStatus("Local bridge offline — run `node bin/reprosnap-bridge.mjs` first.");
+    setStatus("Local agent unavailable. Copy the report instead, or start the local bridge.");
   }
 });
 
-$("copyAgentBtn").addEventListener("click", async () => {
+async function copyReport() {
   if (!rawSnapshot) return;
   try {
     await navigator.clipboard.writeText(generateAgentMarkdown(rawSnapshot, $("note").value));
-    setStatus("Copied AI-Agent Markdown bundle!");
+    setStatus("Copied. Paste into your ticket or chat.");
   } catch (err) {
-    setStatus(`Clipboard failed: ${err?.message || "permission denied"}`);
+    $("more").open = true;
+    setStatus("Clipboard unavailable. Download the HTML report below.");
   }
-});
+}
+$("copyAgentBtn").addEventListener("click", copyReport);
+$("incShot").addEventListener("change", () => { $("previewWrap").hidden = !$("incShot").checked; });
 
 $("copyPwBtn").addEventListener("click", async () => {
   if (!rawSnapshot) return;

@@ -6,47 +6,36 @@
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <header class="hdr">
-    <div>
-      <h1>ReproSnap <small>v0.3</small></h1>
-      <p class="sub">Local Bug Capture → AI Agent &amp; Playwright</p>
-    </div>
-    <span class="badge">0 AI Cost</span>
-  </header>
-
-  <section class="stats">
-    <div class="stat"><strong id="errCount">-</strong><span>Console Errors</span></div>
-    <div class="stat"><strong id="netCount">-</strong><span>Failed HTTP</span></div>
-    <div class="stat"><strong id="clickCount">-</strong><span>Steps</span></div>
-  </section>
-
-  <section id="previewWrap" class="preview-wrap" hidden>
-    <canvas id="previewCanvas" class="preview-canvas"></canvas>
-  </section>
-
-  <section class="note-box">
-    <label for="note">Optional Bug Note</label>
-    <input id="note" type="text" placeholder="e.g., Checkout hangs after coupon apply" />
-    <label class="chk"><input id="incShot" type="checkbox" /> Include unredacted screenshot in JSON/HTML export</label>
-  </section>
-
-  <section class="actions">
-    <button id="sendAgentBtn" class="btn primary">Send to Local Coding Agent (Bridge)</button>
-    <button id="copyAgentBtn" class="btn">Copy for Claude / Cursor (Markdown)</button>
-    <button id="copyPwBtn" class="btn">Copy Playwright Repro (.spec.ts)</button>
-    <div class="btn-row">
-      <button id="htmlBtn" class="btn">Offline HTML Report</button>
-      <button id="downloadBtn" class="btn">Sanitized JSON</button>
-    </div>
-  </section>
-
-  <section class="gh-box">
-    <input id="ghRepo" type="text" placeholder="GitHub repo (owner/repo)" />
-    <button id="openGhBtn" class="btn small">GitHub Issue</button>
-  </section>
-
-  <p id="status" class="status">Capturing active tab...</p>
-
+  <header><img src="../../assets/icon-48.png" width="24" height="24" alt="" /> ReproSnap</header>
+  <main>
+    <h1 id="heading">Reading this tab…</h1>
+    <p id="hint">Preparing your bug report.</p>
+    <p id="counts" hidden></p>
+    <button id="primaryBtn" class="primary" disabled>Copy bug report</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="reportOptions" hidden>
+      <div id="noteField">
+        <label for="note">Report note <span>(optional)</span></label>
+        <input id="note" type="text" placeholder="What did you expect to happen?" />
+      </div>
+      <details id="more">
+        <summary>More report options</summary>
+        <div class="options">
+          <button id="copyAgentBtn" hidden>Copy page details</button>
+          <button id="sendAgentBtn">Send to local agent</button>
+          <button id="copyPwBtn">Copy Playwright test</button>
+          <div class="files">
+            <label class="check"><input id="incShot" type="checkbox" disabled /> Include unredacted screenshot in downloaded files</label>
+            <section id="previewWrap" hidden><canvas id="previewCanvas" aria-label="Screenshot preview"></canvas></section>
+            <div class="row"><button id="htmlBtn">Download HTML</button><button id="downloadBtn">Download JSON</button></div>
+          </div>
+          <label for="ghRepo">GitHub repository</label>
+          <input id="ghRepo" type="text" placeholder="owner/repo" />
+          <button id="openGhBtn">Open issue draft</button>
+        </div>
+      </details>
+    </section>
+  </main>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
