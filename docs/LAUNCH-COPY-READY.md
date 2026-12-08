@@ -8,24 +8,9 @@
 
 ---
 
-## 1. Show HN (Hacker News)
-- **Title (74 chars)**: `Show HN: ReproSnap – 1-click browser bug to Playwright test & AI context`
-- **URL**: `https://github.com/jungkyuYang/reprosnap`
-- **First Comment (HN-native, technical, no marketing hype)**:
-```text
-Hi HN, I built ReproSnap because I kept wasting 15–20 minutes manually copying console errors, failing XHR payloads, and reproduction steps into Claude Code / Cursor every time a frontend bug popped up in QA.
+## 1. Show HN preparation
 
-How it works (Chrome MV3, zero external backend):
-- Uses `activeTab` + `chrome.scripting` (`world: "MAIN"`) — no `<all_urls>` host permission, works on strict CSP sites without inline script injection.
-- Captures circular-safe `console.error` / unhandled rejections, `fetch` + `XMLHttpRequest` 4xx/5xx status + 1KB response body snippets, and a 2.5s deterministic causal trigger chain before the failure.
-- Redacts Bearer tokens, JWTs, cookies, API keys, and query secrets locally before anything leaves the tab (`sanitizer.js`).
-- Exports three formats in one click:
-  1. Injection-safe Playwright `.spec.ts` reproduction test (semantic locators, `JSON.stringify` escaped)
-  2. Structured Markdown context ready for Claude Code / Cursor (or zero-copy via an optional localhost bridge on `127.0.0.1:49210`)
-  3. Self-contained offline `.html` bug report with a click-annotated screenshot
-
-Everything stays 100% local in the browser. Code is MIT-licensed and tests run with `npm test` (zero build step). Happy to hear feedback on locator heuristics or edge cases you hit in MV3!
-```
+Write the submission and replies yourself. HN requires human-written posts and comments. Prepare a bug you encountered, the steps ReproSnap captured, what still required a manual explanation, and a link people can try. [HN guidelines](https://news.ycombinator.com/newsguidelines.html) · [Show HN guidelines](https://news.ycombinator.com/showhn.html)
 
 ---
 
