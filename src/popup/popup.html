@@ -34,14 +34,15 @@
             <section id="previewWrap" hidden><canvas id="previewCanvas" aria-label="Screenshot preview"></canvas></section>
             <div class="row"><button id="htmlBtn">Download HTML</button><button id="downloadBtn">Download JSON</button></div>
           </div>
-          <label for="ghRepo">GitHub repository</label>
+          <label for="ghRepo">GitHub repository for this report</label>
           <input id="ghRepo" type="text" placeholder="owner/repo" />
-          <button id="openGhBtn">Open issue draft</button>
+          <button id="openGhBtn">Draft issue with captured report</button>
           <button id="newReportBtn" hidden>Clear recording and start again</button>
         </div>
       </details>
     </section>
   </main>
+  <footer><a id="feedbackLink" href="https://github.com/jungkyuYang/reprosnap/issues/new" target="_blank" rel="noopener noreferrer">ReproSnap feedback on GitHub</a></footer>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

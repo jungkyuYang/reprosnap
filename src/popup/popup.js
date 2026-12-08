@@ -59,6 +59,11 @@ function renderAnnotatedPreview(snapshot) {
 }
 
 async function init() {
+  const feedbackLink = $("feedbackLink");
+  const draft = new URL(feedbackLink.href);
+  draft.searchParams.set("title", "[Product feedback] ");
+  draft.searchParams.set("body", "What were you trying to do with ReproSnap?\n\nWhat worked well or got in the way?\n\nReproSnap " + chrome.runtime.getManifest().version);
+  feedbackLink.href = draft.href;
   try {
     const saved = await chrome.storage.local.get(["ghRepo"]);
     if (saved.ghRepo) $("ghRepo").value = saved.ghRepo;

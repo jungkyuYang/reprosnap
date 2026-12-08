@@ -33,3 +33,4 @@ summary { padding: 12px 0; }
 .check { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .row { display: flex; gap: 6px; }
 #previewCanvas { max-width: 100%; max-height: 140px; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; color: #b7c6da; font-size: 13px; }

@@ -19,9 +19,14 @@ test("popup offers the next action for empty, recorded, restricted and failed ca
       return nodes.get(id);
     }
     globalThis.document = {getElementById};
-    globalThis.chrome = {storage:{local:{get:async()=>({})}},runtime:{sendMessage:(_,reply)=>reply(response)}};
+    getElementById("feedbackLink").href="https://github.com/jungkyuYang/reprosnap/issues/new";
+    globalThis.chrome = {storage:{local:{get:async()=>({})}},runtime:{getManifest:()=>({version:"0.0.1"}),sendMessage:(_,reply)=>reply(response)}};
     try {
       await import("../src/popup/popup.js?case="+encodeURIComponent(label));
+      const feedback=new URL(getElementById("feedbackLink").href);
+      assert.equal(feedback.origin+feedback.pathname,"https://github.com/jungkyuYang/reprosnap/issues/new");
+      assert.equal(feedback.searchParams.get("title"),"[Product feedback] ");
+      assert.equal(feedback.searchParams.get("body"),"What were you trying to do with ReproSnap?\n\nWhat worked well or got in the way?\n\nReproSnap 0.0.1");
       assert.equal(getElementById("primaryBtn").textContent,label);
       assert.equal(getElementById("primaryBtn").disabled,false);
       if (label==="Copy bug report") {
