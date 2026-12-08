@@ -92,6 +92,7 @@ async function init() {
       $("counts").textContent = [[steps,"step"],[errors,"error"],[requests,"failed request"]]
         .filter(([n]) => n>0).map(([n,text]) => n+" "+text+(n===1?"":"s")).join(" · ");
       $("counts").hidden = false;
+      $("copyPwBtn").hidden = false;
       showAction("Your bug report is ready", "", "Copy bug report", copyReport);
       if (res.documentId && Number.isInteger(res.tabId)) {
         recordingTarget = {documentId:res.documentId, tabId:res.tabId};

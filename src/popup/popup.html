@@ -16,7 +16,10 @@
       <label for="note">Report note <span>(optional)</span></label>
       <input id="note" type="text" placeholder="What did you expect to happen?" />
     </div>
-    <button id="primaryBtn" class="primary" disabled>Copy bug report</button>
+    <div class="primary-actions">
+      <button id="primaryBtn" class="primary" disabled>Copy bug report</button>
+      <button id="copyPwBtn" class="secondary" hidden>Copy Playwright test (.spec.ts)</button>
+    </div>
     <p id="status" role="status" aria-live="polite"></p>
     <div id="manualCopy" hidden>
       <label for="reportText">Report text for manual copying</label>
@@ -28,7 +31,6 @@
         <div class="options">
           <button id="copyAgentBtn" hidden>Copy page details</button>
           <button id="sendAgentBtn">Send to local agent</button>
-          <button id="copyPwBtn">Copy Playwright test</button>
           <div class="files">
             <label class="check"><input id="incShot" type="checkbox" disabled /> Include unredacted screenshot in downloaded files</label>
             <section id="previewWrap" hidden><canvas id="previewCanvas" aria-label="Screenshot preview"></canvas></section>

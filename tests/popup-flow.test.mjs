@@ -31,6 +31,7 @@ test("popup offers the next action for empty, recorded, restricted and failed ca
       assert.equal(getElementById("primaryBtn").disabled,false);
       if (label==="Copy bug report") {
         assert.equal(getElementById("counts").textContent,"1 step");
+        assert.equal(getElementById("copyPwBtn").hidden,false);
         getElementById("note").value="Contact dev@example.com";
         await getElementById("primaryBtn").click();
         assert.equal(getElementById("manualCopy").hidden,false);
