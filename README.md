@@ -36,8 +36,8 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 | **Package Footprint** | **16.9 KB** (`dist/reprosnap-v0.3.3.zip`, 11 files) · **0 runtime npm dependencies** |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
-| **Automated Verification** | `npm test` **20 / 20 PASS** (`node:test`, ~225ms) + GitHub Actions CI (`.github/workflows/ci.yml`) |
-| **Design History (ADRs)** | [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) — why `activeTab`+`world:MAIN`, 0 deps, 2.5s causal buffer, and bridge security |
+| **Automated Verification** | `npm test` **20 / 20 PASS** (`node:test`, ~213ms) · Benchmark **p50 0.028ms / p95 0.120ms** (`0` secret leaks) · GitHub Actions CI |
+| **Product Story & ADRs** | [Product Story & Evidence](docs/PRODUCT-STORY-AND-EVIDENCE.md) · [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) |
 
 ## Local Zero-Copy Bridge (Optional)
 Run the local bridge inside your project so 1 click in ReproSnap writes `.reprosnap/latest/bug-context.md` and `.reprosnap/latest/repro.spec.ts` directly for your coding agent:
