@@ -7,6 +7,10 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; }
 p { margin: 6px 0 12px; }
 #hint, label span, #counts { color: #b7c6da; }
 #counts { font-size: 13px; }
+#pageTitle { color: #b7c6da; overflow-wrap: anywhere; font-weight: 600; margin-bottom: 4px; }
+#pageTitle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#noteField, #manualCopy { margin: 10px 0; }
+#reportText { width: 100%; padding: 8px; color: inherit; background: #1e293b; border: 1px solid #475569; border-radius: 8px; resize: vertical; }
 button, input, summary { font: inherit; }
 button, input[type="text"] { width: 100%; min-height: 40px; border: 1px solid #475569; border-radius: 8px; padding: 8px 10px; background: #1e293b; color: inherit; }
 button, summary { cursor: pointer; }
@@ -17,6 +21,8 @@ button.primary:hover { background: #1d4ed8; }
 :focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 #status { color: #9bdcff; overflow-wrap: anywhere; font-size: 13px; }
 #status:empty { margin: 0; }
+#newReportBtn { min-height: 44px; }
+#status + #newReportBtn { width: auto; color: #a5d9ff; background: transparent; border-color: transparent; padding-inline: 0; text-decoration: underline; }
 #reportOptions { margin-top: 12px; }
 label { display: block; font-size: 13px; }
 input[type="text"] { margin-top: 4px; }

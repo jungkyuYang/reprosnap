@@ -7,6 +7,14 @@ import { sanitizeText, sanitizeSnapshot } from "../src/core/sanitizer.js";
 import { generateAgentMarkdown, generatePlaywrightSpec, buildGitHubIssueUrl, buildCausalChain, generateHtmlReport } from "../src/core/bundle-generator.js";
 import { createBridgeServer } from "../bin/reprosnap-bridge.mjs";
 
+test("page-details copy includes the note and omits empty activity sections", () => {
+  const text = generateAgentMarkdown({title:"Account preferences"}, "Contact dev@example.com");
+  assert.match(text,/^# Page details/);
+  assert.match(text,/Account preferences/);
+  assert.match(text,/Reporter Note/);
+  assert.doesNotMatch(text,/dev@example\.com|Suggested Agent Task|None captured/);
+});
+
 test("sanitizeText redacts Bearer, Basic, URL creds, JWT, cloud/VCS keys, hash/query/JSON secrets, and emails", () => {
   const jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
   const raw = [

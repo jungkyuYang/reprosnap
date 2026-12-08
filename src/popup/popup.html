@@ -9,15 +9,20 @@
   <header><img src="../../assets/icon-48.png" width="24" height="24" alt="" /> ReproSnap</header>
   <main>
     <h1 id="heading">Reading this tab…</h1>
+    <p id="pageTitle" hidden></p>
     <p id="hint">Preparing your bug report.</p>
     <p id="counts" hidden></p>
+    <div id="noteField" hidden>
+      <label for="note">Report note <span>(optional)</span></label>
+      <input id="note" type="text" placeholder="What did you expect to happen?" />
+    </div>
     <button id="primaryBtn" class="primary" disabled>Copy bug report</button>
     <p id="status" role="status" aria-live="polite"></p>
+    <div id="manualCopy" hidden>
+      <label for="reportText">Report text for manual copying</label>
+      <textarea id="reportText" readonly rows="4" spellcheck="false"></textarea>
+    </div>
     <section id="reportOptions" hidden>
-      <div id="noteField">
-        <label for="note">Report note <span>(optional)</span></label>
-        <input id="note" type="text" placeholder="What did you expect to happen?" />
-      </div>
       <details id="more">
         <summary>More report options</summary>
         <div class="options">
@@ -32,6 +37,7 @@
           <label for="ghRepo">GitHub repository</label>
           <input id="ghRepo" type="text" placeholder="owner/repo" />
           <button id="openGhBtn">Open issue draft</button>
+          <button id="newReportBtn" hidden>Clear recording and start again</button>
         </div>
       </details>
     </section>

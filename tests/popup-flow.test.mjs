@@ -1,17 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {generateAgentMarkdown} from "../src/core/bundle-generator.js";
 
 test("popup offers the next action for empty, recorded, restricted and failed captures", async (t) => {
   const scenarios = [
     [{ok:true, recordingAvailable:true, snapshot:{}}, "Return to page"],
-    [{ok:true, recordingAvailable:true, snapshot:{clickTrail:[{action:"click"}]}}, "Copy bug report"],
+    [{ok:true, recordingAvailable:true, tabId:4,documentId:"current",snapshot:{capturedAt:"2026-12-08T00:00:00Z",clickTrail:[{action:"click"}]}}, "Copy bug report"],
     [{ok:true, recordingAvailable:false, snapshot:{}}, "Copy page details"],
     [{ok:false}, "Try again"]
   ];
   for (const [response,label] of scenarios) await t.test(label, async () => {
     const nodes = new Map();
     function getElementById(id) {
-      if (!nodes.has(id)) nodes.set(id,{addEventListener(event,listener){this[event]=listener;},before(){}});
+      if (!nodes.has(id)) nodes.set(id,{
+        value:"",hidden:true,addEventListener(event,listener){this[event]=listener;},
+        before(){},after(){},focus(){},select(){this.selected=true;}
+      });
       return nodes.get(id);
     }
     globalThis.document = {getElementById};
@@ -20,7 +24,23 @@ test("popup offers the next action for empty, recorded, restricted and failed ca
       await import("../src/popup/popup.js?case="+encodeURIComponent(label));
       assert.equal(getElementById("primaryBtn").textContent,label);
       assert.equal(getElementById("primaryBtn").disabled,false);
-      if (label==="Copy bug report") assert.match(getElementById("counts").textContent,/1 step/);
+      if (label==="Copy bug report") {
+        assert.equal(getElementById("counts").textContent,"1 step");
+        getElementById("note").value="Contact dev@example.com";
+        await getElementById("primaryBtn").click();
+        assert.equal(getElementById("manualCopy").hidden,false);
+        assert.equal(getElementById("reportText").selected,true);
+        assert.equal(getElementById("reportText").value,generateAgentMarkdown(response.snapshot,getElementById("note").value));
+        getElementById("note").value="Updated note";
+        getElementById("note").input();
+        assert.match(getElementById("reportText").value,/Updated note/);
+        let request;
+        chrome.runtime.sendMessage=async msg=>{request=msg;return {ok:false};};
+        await getElementById("newReportBtn").click();
+        assert.deepEqual(request,{type:"REPROSNAP_NEW_REPORT",tabId:4,documentId:"current"});
+        assert.equal(getElementById("newReportBtn").disabled,false);
+        assert.match(getElementById("status").textContent,/current report is still here/);
+      }
       if (label==="Return to page") assert.equal(getElementById("copyAgentBtn").hidden,false);
     } finally {
       delete globalThis.document;

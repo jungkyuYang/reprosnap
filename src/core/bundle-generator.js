@@ -36,14 +36,18 @@ export function generateAgentMarkdown(rawSnapshot, userNote = "") {
   const safeNote = sanitizeText(userNote).trim();
   const chain = buildCausalChain(s);
 
-  const lines = [
-    `# Bug report (ReproSnap)`,
-    ``,
+  const details = [
     `- **URL**: ${s.url || "(unknown)"}`,
     `- **Title**: ${s.title || "(untitled)"}`,
     `- **Viewport**: ${s.viewport.width}x${s.viewport.height}`,
     `- **Captured At**: ${s.capturedAt}`,
-    safeNote ? `- **Reporter Note**: ${safeNote}` : null,
+    safeNote ? `- **Reporter Note**: ${safeNote}` : null
+  ].filter(Boolean);
+  if (!s.consoleErrors.length && !s.failedRequests.length && !s.clickTrail.length) {
+    return ["# Page details (ReproSnap)", "", ...details].join("\n");
+  }
+  const lines = [
+    "# Bug report (ReproSnap)", "", ...details,
     chain.length >= 2 ? `- **Trigger Chain (Auto-Correlated)**: ${chain.join(" -> ")}` : null,
     ``,
     `## 1. Console & Runtime Errors (${s.consoleErrors.length})`,

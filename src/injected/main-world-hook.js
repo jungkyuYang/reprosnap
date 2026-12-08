@@ -75,6 +75,7 @@ export function installMainWorldHook() {
   const origFetch = window.fetch;
   if (typeof origFetch === "function") {
     window.fetch = async function (input, init) {
+      const requests = state.failedRequests;
       const started = performance.now();
       const method = (init?.method || (input && typeof input === "object" && input.method) || "GET").toUpperCase();
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input?.url || "");
@@ -83,14 +84,14 @@ export function installMainWorldHook() {
         if (res && res.status >= 400) {
           let responseBody = "";
           try { responseBody = (await res.clone().text()).slice(0, 1024); } catch {}
-          pushCapped(state.failedRequests, {
+          pushCapped(requests, {
             at: new Date().toISOString(), ts: Date.now(), transport: "fetch", method, url,
             status: res.status, durationMs: Math.round(performance.now() - started), error: res.statusText || "", responseBody
           }, MAX);
         }
         return res;
       } catch (err) {
-        pushCapped(state.failedRequests, {
+        pushCapped(requests, {
           at: new Date().toISOString(), ts: Date.now(), transport: "fetch", method, url,
           status: 0, durationMs: Math.round(performance.now() - started), error: err?.message || "Network error", responseBody: ""
         }, MAX);
@@ -107,18 +108,19 @@ export function installMainWorldHook() {
     return origOpen.apply(this, arguments);
   };
   XMLHttpRequest.prototype.send = function () {
+    const requests = state.failedRequests;
     const started = performance.now();
     const meta = this.__rsMeta || { method: "GET", url: "" };
     this.addEventListener("loadend", () => {
       if (this.status === 0 || this.status >= 400) {
         let responseBody = "";
         try { if (typeof this.responseText === "string") responseBody = this.responseText.slice(0, 1024); } catch {}
-        pushCapped(state.failedRequests, {
+        pushCapped(requests, {
           at: new Date().toISOString(), ts: Date.now(), transport: "xhr", method: meta.method, url: meta.url,
           status: this.status, durationMs: Math.round(performance.now() - started), error: this.statusText || "", responseBody
         }, MAX);
       }
-    });
+    }, { once: true });
     return origSend.apply(this, arguments);
   };
 
@@ -145,6 +147,13 @@ export function installMainWorldHook() {
       value: isSecret ? "[ENV_SECRET]" : String(target.value || "").slice(0, 80)
     }, MAX_STEPS);
   }, true);
+
+  window.__REPROSNAP_NEW_REPORT__ = () => {
+    state.consoleErrors = [];
+    state.failedRequests = [];
+    state.clickTrail = [];
+    return true;
+  };
 
   window.__REPROSNAP_COLLECT__ = () => ({
     capturedAt: new Date().toISOString(),

@@ -1,9 +1,10 @@
-import { sanitizeSnapshot } from "../core/sanitizer.js";
+import { sanitizeSnapshot, sanitizeText } from "../core/sanitizer.js";
 import { generateAgentMarkdown, generatePlaywrightSpec, buildGitHubIssueUrl, generateHtmlReport } from "../core/bundle-generator.js";
 
 let rawSnapshot = null;
 let annotatedDataUrl = null;
 let primaryAction = null;
+let recordingTarget = null;
 
 const $ = (id) => document.getElementById(id);
 const setStatus = (msg) => { $("status").textContent = msg; };
@@ -11,6 +12,7 @@ const setStatus = (msg) => { $("status").textContent = msg; };
 function showAction(title, hint, label, action) {
   $("heading").textContent = title;
   $("hint").textContent = hint;
+  $("hint").hidden = !hint;
   $("primaryBtn").textContent = label;
   primaryAction = action;
   $("primaryBtn").disabled = false;
@@ -69,6 +71,10 @@ async function init() {
     }
     rawSnapshot = res.snapshot;
     const safe = sanitizeSnapshot(rawSnapshot);
+    $("pageTitle").textContent = safe.title;
+    $("pageTitle").title = safe.title;
+    $("pageTitle").hidden = !safe.title;
+    $("noteField").hidden = false;
     const errors = safe.consoleErrors.length, requests = safe.failedRequests.length, steps = safe.clickTrail.length;
     $("reportOptions").hidden = false;
     if (!res.recordingAvailable) {
@@ -79,9 +85,13 @@ async function init() {
       $("copyAgentBtn").hidden = false;
     } else {
       $("counts").textContent = [[steps,"step"],[errors,"error"],[requests,"failed request"]]
-        .map(([n,text]) => n+" "+text+(n===1?"":"s")).join(" · ");
+        .filter(([n]) => n>0).map(([n,text]) => n+" "+text+(n===1?"":"s")).join(" · ");
       $("counts").hidden = false;
-      showAction("Your bug report is ready", "Copy the report and paste it into a ticket or chat.", "Copy bug report", copyReport);
+      showAction("Your bug report is ready", "", "Copy bug report", copyReport);
+      if (res.documentId && Number.isInteger(res.tabId)) {
+        recordingTarget = {documentId:res.documentId, tabId:res.tabId};
+        $("newReportBtn").hidden = false;
+      }
     }
     renderAnnotatedPreview(rawSnapshot);
   });
@@ -115,14 +125,50 @@ $("sendAgentBtn").addEventListener("click", async () => {
 
 async function copyReport() {
   if (!rawSnapshot) return;
+  const note = $("note").value;
+  const report = generateAgentMarkdown(rawSnapshot, note);
   try {
-    await navigator.clipboard.writeText(generateAgentMarkdown(rawSnapshot, $("note").value));
+    await navigator.clipboard.writeText(report);
+    $("manualCopy").hidden = true;
+    if ($("note").value !== note) {
+      setStatus("Copied the previous note. Copy again to include your edits.");
+      return;
+    }
     setStatus("Copied. Paste into your ticket or chat.");
-  } catch (err) {
-    $("more").open = true;
-    setStatus("Clipboard unavailable. Download the HTML report below.");
+    if (primaryAction === copyReport) $("primaryBtn").textContent = "Copy again";
+    if (recordingTarget) {
+      $("newReportBtn").textContent = "Start next report";
+      $("status").after($("newReportBtn"));
+    }
+  } catch {
+    $("manualCopy").hidden = false;
+    $("reportText").value = $("note").value === note ? report : generateAgentMarkdown(rawSnapshot, $("note").value);
+    setStatus("Press Ctrl+C (⌘C on Mac) to copy the selected report.");
+    $("reportText").focus();
+    $("reportText").select();
   }
 }
+$("note").addEventListener("input", () => {
+  if (!$("manualCopy").hidden) $("reportText").value = generateAgentMarkdown(rawSnapshot, $("note").value);
+  if (primaryAction === copyReport) $("primaryBtn").textContent = $("counts").hidden ? "Copy page details" : "Copy bug report";
+  if (recordingTarget) {
+    $("newReportBtn").textContent = "Clear recording and start again";
+    $("openGhBtn").after($("newReportBtn"));
+  }
+  setStatus("");
+});
+$("newReportBtn").addEventListener("click", async () => {
+  if (!recordingTarget) return;
+  $("newReportBtn").disabled = true;
+  try {
+    const reply = await chrome.runtime.sendMessage({type:"REPROSNAP_NEW_REPORT", ...recordingTarget});
+    if (!reply?.ok) throw Error();
+    window.close();
+  } catch {
+    setStatus("Couldn’t start a new report. Your current report is still here. Reopen ReproSnap on the page to try again.");
+    $("newReportBtn").disabled = false;
+  }
+});
 $("copyAgentBtn").addEventListener("click", copyReport);
 $("incShot").addEventListener("change", () => { $("previewWrap").hidden = !$("incShot").checked; });
 
@@ -151,6 +197,8 @@ $("downloadBtn").addEventListener("click", () => {
   if (!rawSnapshot) return;
   const includeScreenshot = Boolean($("incShot")?.checked);
   const payload = sanitizeSnapshot(rawSnapshot, { includeScreenshot });
+  const note = sanitizeText($("note").value).trim();
+  if (note) payload.userNote = note;
   downloadBlob(JSON.stringify(payload, null, 2), "application/json", `reprosnap-${Date.now()}.json`);
   setStatus(includeScreenshot ? "Downloaded JSON (with unredacted screenshot)." : "Downloaded sanitized JSON bundle.");
 });

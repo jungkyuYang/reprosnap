@@ -23,6 +23,8 @@
 ## Capture your first report
 For your first report, open ReproSnap on a web page before the problem happens. Return to the same page, repeat the problem, and reopen ReproSnap. Choose **Copy bug report** and paste into a ticket or chat. A page reload starts a new page session. Downloadable reports, GitHub drafts and the optional local bridge are under **More report options**.
 
+To report another problem on the same page, choose **Start next report** after copying. This clears the recorded steps and errors for that page and returns you to it. If automatic copying is unavailable, ReproSnap selects the report text for you to copy with Ctrl+C or ⌘C.
+
 ## Local Zero-Copy Bridge (Optional)
 Run the local bridge inside your project so 1 click in ReproSnap writes `.reprosnap/latest/bug-context.md` and `.reprosnap/latest/repro.spec.ts` directly for your coding agent:
 ```bash
@@ -32,5 +34,5 @@ node bin/reprosnap-bridge.mjs
 ## Run Automated Tests & Package for CWS
 ```bash
 npm test      # popup states, redaction, export formats, MV3 manifest and local bridge
-npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.1.zip
+npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.2.zip
 ```
