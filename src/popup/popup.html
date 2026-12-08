@@ -2,23 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>ReproSnap</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
-<body>
-  <header><img src="../../assets/icon-48.png" width="24" height="24" alt="" /> ReproSnap</header>
+<body data-state="loading">
+  <header>
+    <div class="brand">
+      <img src="../../assets/icon-48.png" width="24" height="24" alt="" />
+      <span>ReproSnap</span>
+    </div>
+    <span id="statePill" class="state-pill" aria-live="polite">Reading tab…</span>
+  </header>
   <main>
     <h1 id="heading">Reading this tab…</h1>
     <p id="pageTitle" hidden></p>
     <p id="hint">Preparing your bug report.</p>
-    <p id="counts" hidden></p>
+    <div id="summaryBar" class="summary-bar" hidden>
+      <p id="counts" class="sr-summary" hidden></p>
+      <div id="countChips" class="chips" aria-label="Captured event summary"></div>
+    </div>
     <div id="noteField" hidden>
       <label for="note">Report note <span>(optional)</span></label>
       <input id="note" type="text" placeholder="What did you expect to happen?" />
     </div>
-    <div class="primary-actions">
+    <div class="primary-actions" role="group" aria-label="Primary export actions">
       <button id="primaryBtn" class="primary" disabled>Copy bug report</button>
-      <button id="copyPwBtn" class="secondary" hidden>Copy Playwright test (.spec.ts)</button>
+      <div id="coreExports" class="core-exports" hidden>
+        <button id="copyPwBtn" class="secondary" type="button">Copy Playwright (.spec.ts)</button>
+        <button id="sendAgentBtn" class="secondary" type="button">Send to local agent</button>
+      </div>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
     <div id="manualCopy" hidden>
@@ -27,24 +40,29 @@
     </div>
     <section id="reportOptions" hidden>
       <details id="more">
-        <summary>More report options</summary>
+        <summary>More export &amp; issue options</summary>
         <div class="options">
           <button id="copyAgentBtn" hidden>Copy page details</button>
-          <button id="sendAgentBtn">Send to local agent</button>
           <div class="files">
             <label class="check"><input id="incShot" type="checkbox" disabled /> Include unredacted screenshot in downloaded files</label>
             <section id="previewWrap" hidden><canvas id="previewCanvas" aria-label="Screenshot preview"></canvas></section>
-            <div class="row"><button id="htmlBtn">Download HTML</button><button id="downloadBtn">Download JSON</button></div>
+            <div class="row">
+              <button id="htmlBtn" type="button">Download HTML</button>
+              <button id="downloadBtn" type="button">Download JSON</button>
+            </div>
           </div>
           <label for="ghRepo">GitHub repository for this report</label>
           <input id="ghRepo" type="text" placeholder="owner/repo" />
-          <button id="openGhBtn">Draft issue with captured report</button>
-          <button id="newReportBtn" hidden>Clear recording and start again</button>
+          <button id="openGhBtn" type="button">Draft issue with captured report</button>
+          <button id="newReportBtn" type="button" hidden>Clear recording and start again</button>
         </div>
       </details>
     </section>
   </main>
-  <footer><a id="feedbackLink" href="https://github.com/jungkyuYang/reprosnap/issues/new" target="_blank" rel="noopener noreferrer">ReproSnap feedback on GitHub</a></footer>
+  <footer>
+    <span class="privacy-tag">100% local · auto-redacted</span>
+    <a id="feedbackLink" href="https://github.com/jungkyuYang/reprosnap/issues/new" target="_blank" rel="noopener noreferrer">Feedback on GitHub</a>
+  </footer>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

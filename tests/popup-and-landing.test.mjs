@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const popupHtml = fs.readFileSync(path.join(root, "src/popup/popup.html"), "utf8");
+const popupCss = fs.readFileSync(path.join(root, "src/popup/popup.css"), "utf8");
+const landingHtml = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
+
+test("popup exposes all 3 core export CTAs outside <details id=\"more\"> and keeps secondary options inside", () => {
+  const detailsIdx = popupHtml.indexOf('<details id="more">');
+  assert.ok(detailsIdx > 0, "secondary <details id='more'> must exist");
+
+  const beforeDetails = popupHtml.slice(0, detailsIdx);
+  assert.match(beforeDetails, /id="primaryBtn"/, "AI bug report CTA must be above <details>");
+  assert.match(beforeDetails, /id="copyPwBtn"/, "Playwright CTA must be above <details>");
+  assert.match(beforeDetails, /id="sendAgentBtn"/, "Local agent CTA must be above <details>");
+  assert.match(beforeDetails, /id="countChips"/, "event summary chips must be above <details>");
+
+  const afterDetails = popupHtml.slice(detailsIdx);
+  assert.match(afterDetails, /id="htmlBtn"/, "HTML download stays in secondary options");
+  assert.match(afterDetails, /id="downloadBtn"/, "JSON download stays in secondary options");
+  assert.match(afterDetails, /id="openGhBtn"/, "GitHub issue draft stays in secondary options");
+});
+
+test("popup CSS supports dark/light themes, 360-420px width, and 44px+ accessible touch targets", () => {
+  assert.match(popupCss, /color-scheme:\s*dark light/);
+  assert.match(popupCss, /@media \(prefers-color-scheme:\s*light\)/);
+  assert.match(popupCss, /body\s*\{[^}]*width:\s*380px/);
+  assert.match(popupCss, /min-height:\s*44px/);
+  assert.match(popupCss, /:focus-visible/);
+});
+
+test("landing page includes SEO/JSON-LD, skip-link, theme/language toggles, and live bug simulator", () => {
+  assert.match(landingHtml, /<link rel="canonical" href="https:\/\/jungkyuyang\.github\.io\/reprosnap\/"/);
+  assert.match(landingHtml, /property="og:title"/);
+  assert.match(landingHtml, /name="twitter:card"/);
+  assert.match(landingHtml, /"@type":\s*"SoftwareApplication"/);
+  assert.match(landingHtml, /"@type":\s*"FAQPage"/);
+  assert.match(landingHtml, /<a[^>]*href="#main"[^>]*class="skip-link"|<a[^>]*class="skip-link"[^>]*href="#main"/);
+  assert.match(landingHtml, /id="themeBtn"/);
+  assert.match(landingHtml, /id="langBtn"/);
+  assert.match(landingHtml, /id="simCrashBtn"/);
+  assert.match(landingHtml, /id="copySampleBtn"/);
+});

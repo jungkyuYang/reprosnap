@@ -9,6 +9,45 @@ let recordingTarget = null;
 const $ = (id) => document.getElementById(id);
 const setStatus = (msg) => { $("status").textContent = msg; };
 
+function setPopupState(state, pillLabel) {
+  if (typeof document !== "undefined" && document.body?.dataset) {
+    document.body.dataset.state = state;
+  }
+  const pill = $("statePill");
+  if (pill) pill.textContent = pillLabel;
+}
+
+function flashButton(btn, feedbackLabel) {
+  if (!btn) return;
+  const original = btn.textContent;
+  btn.textContent = feedbackLabel;
+  btn.setAttribute?.("data-copied", "true");
+  setTimeout(() => {
+    if (btn.textContent === feedbackLabel) btn.textContent = original;
+    btn.removeAttribute?.("data-copied");
+  }, 1200);
+}
+
+function renderSummaryChips(steps, errors, requests) {
+  const chipsEl = $("countChips");
+  const bar = $("summaryBar");
+  if (bar) bar.hidden = false;
+  if (!chipsEl || typeof document.createElement !== "function") return;
+  chipsEl.textContent = "";
+  const items = [
+    { n: steps, label: steps === 1 ? "1 step" : `${steps} steps`, alert: false },
+    { n: errors, label: errors === 1 ? "1 error" : `${errors} errors`, alert: true },
+    { n: requests, label: requests === 1 ? "1 failed API" : `${requests} failed APIs`, alert: true },
+  ];
+  for (const item of items) {
+    if (item.n <= 0) continue;
+    const chip = document.createElement("span");
+    chip.className = item.alert ? "chip alert" : "chip";
+    chip.textContent = item.label;
+    chipsEl.appendChild(chip);
+  }
+}
+
 function showAction(title, hint, label, action) {
   $("heading").textContent = title;
   $("hint").textContent = hint;
@@ -71,6 +110,7 @@ async function init() {
 
   chrome.runtime.sendMessage({ type: "REPROSNAP_CAPTURE_TAB" }, (res) => {
     if (chrome.runtime.lastError || !res?.ok || !res.snapshot) {
+      setPopupState("error", "Capture error");
       showAction("Couldn’t read this tab", "Switch to the web page you want to report, then try again.", "Try again", () => location.reload());
       return;
     }
@@ -83,16 +123,22 @@ async function init() {
     const errors = safe.consoleErrors.length, requests = safe.failedRequests.length, steps = safe.clickTrail.length;
     $("reportOptions").hidden = false;
     if (!res.recordingAvailable) {
+      setPopupState("restricted", "Restricted tab");
       showAction("Page details only", "Chrome blocked recording on this tab. Open ReproSnap on a regular web page to record steps.", "Copy page details", copyReport);
     } else if (errors + requests + steps === 0) {
+      setPopupState("empty", "0 events");
       showAction("Ready to record", "Return to this page, repeat the problem, then open ReproSnap again.", "Return to page", () => window.close());
       $("copyAgentBtn").before($("noteField"));
       $("copyAgentBtn").hidden = false;
     } else {
+      setPopupState("ready", "Ready");
       $("counts").textContent = [[steps,"step"],[errors,"error"],[requests,"failed request"]]
         .filter(([n]) => n>0).map(([n,text]) => n+" "+text+(n===1?"":"s")).join(" · ");
       $("counts").hidden = false;
+      renderSummaryChips(steps, errors, requests);
+      if ($("coreExports")) $("coreExports").hidden = false;
       $("copyPwBtn").hidden = false;
+      $("sendAgentBtn").hidden = false;
       showAction("Your bug report is ready", "", "Copy bug report", copyReport);
       if (res.documentId && Number.isInteger(res.tabId)) {
         recordingTarget = {documentId:res.documentId, tabId:res.tabId};
@@ -123,6 +169,7 @@ $("sendAgentBtn").addEventListener("click", async () => {
     });
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || "Bridge rejected payload");
+    flashButton($("sendAgentBtn"), "Sent ✓");
     setStatus("Sent to .reprosnap/latest/ (bug-context.md + repro.spec.ts)!");
   } catch {
     setStatus("Local agent unavailable. Copy the report instead, or start the local bridge.");
@@ -182,6 +229,7 @@ $("copyPwBtn").addEventListener("click", async () => {
   if (!rawSnapshot) return;
   try {
     await navigator.clipboard.writeText(generatePlaywrightSpec(rawSnapshot));
+    flashButton($("copyPwBtn"), "Copied ✓");
     setStatus("Copied Playwright .spec.ts repro!");
   } catch (err) {
     setStatus(`Clipboard failed: ${err?.message || "permission denied"}`);
