@@ -242,6 +242,55 @@
         </article>
       </section>
 
+      <section id="compare" aria-labelledby="compareTitle" style="margin-bottom:44px;">
+        <h2 id="compareTitle" class="section-title">ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools</h2>
+        <p class="section-sub">Built for teams and solo developers who cannot upload internal staging data or session tokens to third-party cloud bug portals.</p>
+        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);">
+          <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:left;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border-strong);background:var(--card-alt);">
+                <th style="padding:12px 14px;">Capability</th>
+                <th style="padding:12px 14px;color:var(--accent2);">ReproSnap (Local-First)</th>
+                <th style="padding:12px 14px;">Cloud Recorders (e.g. Jam.dev)</th>
+                <th style="padding:12px 14px;">Manual F12 DevTools + HAR</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">Data Residency</td>
+                <td style="padding:11px 14px;">100% Local in Chrome (Zero cloud upload)</td>
+                <td style="padding:11px 14px;color:var(--muted);">Uploaded to vendor cloud links</td>
+                <td style="padding:11px 14px;color:var(--muted);">Local, manual file handling</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">Secret Redaction</td>
+                <td style="padding:11px 14px;">Automatic local masking (JWT, Bearer, AWS/GitHub keys, emails)</td>
+                <td style="padding:11px 14px;color:var(--muted);">Varies by plan / cloud settings</td>
+                <td style="padding:11px 14px;color:var(--muted);">None (HAR files leak raw tokens)</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">AI Coding Agent Export</td>
+                <td style="padding:11px 14px;">1-click Cursor / Claude Code Markdown + local repo bridge</td>
+                <td style="padding:11px 14px;color:var(--muted);">Cloud AI summary / ticket link</td>
+                <td style="padding:11px 14px;color:var(--muted);">Manual copy-paste of logs</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">Executable Playwright Spec</td>
+                <td style="padding:11px 14px;">Deterministic semantic <code>.spec.ts</code> ($0 AI tokens)</td>
+                <td style="padding:11px 14px;color:var(--muted);">Not default / paid AI add-on</td>
+                <td style="padding:11px 14px;color:var(--muted);">Manual test authoring</td>
+              </tr>
+              <tr>
+                <td style="padding:11px 14px;font-weight:600;">Permissions &amp; Cost</td>
+                <td style="padding:11px 14px;"><code>activeTab</code> only (no <code>&lt;all_urls&gt;</code>) · Free MIT</td>
+                <td style="padding:11px 14px;color:var(--muted);">Broad host access · Freemium/seat SaaS</td>
+                <td style="padding:11px 14px;color:var(--muted);">Built-in · High reporter friction</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="pricing" aria-labelledby="pricingTitle">
         <h2 id="pricingTitle" class="section-title" data-i18n="pricingTitle">Simple, Honest Developer Pricing</h2>
         <p class="section-sub" data-i18n="pricingSub">Everything you need for local debugging is free forever and MIT open source.</p>

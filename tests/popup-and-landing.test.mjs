@@ -43,4 +43,12 @@ test("landing page includes SEO/JSON-LD, skip-link, theme/language toggles, and 
   assert.match(landingHtml, /id="langBtn"/);
   assert.match(landingHtml, /id="simCrashBtn"/);
   assert.match(landingHtml, /id="copySampleBtn"/);
+  assert.match(landingHtml, /id="compare"/);
+  assert.match(landingHtml, /Jam\.dev/);
+
+  // Golden Failure Case lock: GitHub Pages serves docs/index.html; it must stay in sync with landing/index.html
+  const docsIndexHtml = fs.readFileSync(path.join(root, "docs/index.html"), "utf8");
+  assert.equal(docsIndexHtml, landingHtml, "docs/index.html (GitHub Pages) must stay synced with landing/index.html");
+  assert.equal(fs.existsSync(path.join(root, "docs/robots.txt")), true, "docs/robots.txt must exist");
+  assert.equal(fs.existsSync(path.join(root, "docs/sitemap.xml")), true, "docs/sitemap.xml must exist");
 });

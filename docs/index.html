@@ -1,136 +1,616 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>ReproSnap — 1-Click Browser Bug to Claude Code / Cursor &amp; Playwright Repro</title>
-  <meta name="description" content="Capture console errors, failed fetch/XHR payloads, and semantic click trails locally with zero AI token cost. Export 1-click AI coding agent prompts and executable Playwright repro specs." />
+  <meta name="description" content="100% local-first Chrome MV3 extension (17 KB, 0 runtime deps). Capture console errors, failed fetch/XHR payloads, and click trails with automatic secret redaction and $0 AI token cost." />
+  <link rel="canonical" href="https://jungkyuyang.github.io/reprosnap/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ReproSnap — 1-Click Browser Bug to AI Agent & Playwright Repro" />
+  <meta property="og:description" content="Turn any browser crash into a sanitized AI debugging bundle and executable Playwright .spec.ts in 1 click — 100% local, $0 token cost." />
+  <meta property="og:url" content="https://jungkyuyang.github.io/reprosnap/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ReproSnap — 1-Click Browser Bug to AI Agent & Playwright Repro" />
+  <meta name="twitter:description" content="Capture console errors, failed APIs, and click trails locally with zero AI token cost and automatic secret masking." />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "name": "ReproSnap",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "Chrome, Chromium, Edge, Brave",
+          "softwareVersion": "0.3.3",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "url": "https://jungkyuyang.github.io/reprosnap/",
+          "downloadUrl": "https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp"
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Does ReproSnap send my page data or tokens to an external server?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. ReproSnap runs 100% locally in your browser with zero analytics or remote servers. Bearer tokens, JWTs, AWS/GitHub/API keys, and emails are redacted locally before export."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Why does ReproSnap only request activeTab, scripting, and storage permissions?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "ReproSnap avoids broad <all_urls> host permissions and only activates on the tab you explicitly open it on, keeping Chrome Web Store security posture minimal."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does generating Playwright .spec.ts cost any AI API tokens?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. ReproSnap builds deterministic semantic Playwright locators (getByTestId, getByRole, getByPlaceholder) locally at $0 AI token cost."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How is the optional local agent bridge secured?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The local bridge binds exclusively to 127.0.0.1, rejects untrusted web origins with HTTP 403, enforces a 2 MiB payload cap (HTTP 413), and sets nosniff and no-store headers."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
   <style>
-    :root { --bg:#070d1a; --card:#0f172a; --border:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#3b82f6; --accent2:#38bdf8; }
+    :root, html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg:#070d1a; --card:#0f172a; --card-alt:#0b1224; --border:#1e293b; --border-strong:#334155;
+      --text:#f8fafc; --muted:#94a3b8; --accent:#3b82f6; --accent-hover:#2563eb; --accent2:#38bdf8;
+      --code-bg:#020617; --code-text:#e2e8f0; --danger-bg:#7f1d1d; --danger-border:#ef4444; --danger-text:#fecaca;
+      --ok-bg:#052e16; --ok-border:#16a34a; --ok-text:#bbf7d0; --focus:#7dd3fc;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg:#f8fafc; --card:#ffffff; --card-alt:#f1f5f9; --border:#cbd5e1; --border-strong:#94a3b8;
+      --text:#0f172a; --muted:#475569; --accent:#1d4ed8; --accent-hover:#1e40af; --accent2:#0369a1;
+      --code-bg:#0f172a; --code-text:#f1f5f9; --danger-bg:#fef2f2; --danger-border:#dc2626; --danger-text:#991b1b;
+      --ok-bg:#f0fdf4; --ok-border:#16a34a; --ok-text:#166534; --focus:#2563eb;
+    }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
-    .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 64px; }
-    nav { display:flex; justify-content:space-between; align-items:center; padding-bottom:36px; }
+    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+    html[lang="ko"] body { word-break:keep-all; }
+    .skip-link {
+      position:absolute; left:-9999px; top:8px; z-index:100;
+      background:var(--accent); color:#fff; padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none;
+    }
+    .skip-link:focus { left:12px; }
+    .wrap { max-width:1040px; margin:0 auto; padding:24px 18px 64px; }
+    nav { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding-bottom:28px; }
     .logo { font-weight:800; font-size:19px; letter-spacing:-.03em; display:flex; align-items:center; gap:8px; }
-    .dot { width:10px; height:10px; border-radius:999px; background:#ef4444; box-shadow:0 0 12px #ef4444; }
-    .pill { font-size:12px; color:var(--accent2); background:#0c1f3f; border:1px solid #1d4ed8; padding:4px 10px; border-radius:999px; font-weight:600; }
-    .hero { text-align:center; max-width:760px; margin:0 auto 48px; }
-    h1 { font-size:clamp(30px,5vw,48px); line-height:1.12; letter-spacing:-.035em; margin:16px 0 14px; }
-    .hero p { color:var(--muted); font-size:17px; margin-bottom:24px; }
+    .dot { width:10px; height:10px; border-radius:999px; background:#ef4444; box-shadow:0 0 10px #ef4444; }
+    .nav-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .pill { font-size:12px; color:var(--accent2); background:var(--card-alt); border:1px solid var(--border-strong); padding:5px 11px; border-radius:999px; font-weight:600; }
+    .ctrl-btn {
+      min-height:44px; min-width:44px; padding:6px 12px; border-radius:8px; font-size:13px; font-weight:600;
+      border:1px solid var(--border-strong); background:var(--card); color:var(--text); cursor:pointer;
+    }
+    .ctrl-btn:hover { background:var(--card-alt); }
+    :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+    .hero { text-align:center; max-width:780px; margin:0 auto 32px; }
+    h1 { font-size:clamp(28px,5vw,46px); line-height:1.15; letter-spacing:-.03em; margin:12px 0 14px; }
+    .hero p { color:var(--muted); font-size:16.5px; margin-bottom:24px; }
     .cta-row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
-    .btn { padding:12px 22px; border-radius:9px; font-weight:700; font-size:14px; text-decoration:none; border:1px solid var(--border); color:var(--text); background:var(--card); cursor:pointer; }
-    .btn.primary { background:var(--accent); border-color:#60a5fa; color:#fff; }
-    .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-bottom:44px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 20px;
+      border-radius:9px; font-weight:700; font-size:14px; text-decoration:none;
+      border:1px solid var(--border-strong); color:var(--text); background:var(--card); cursor:pointer;
+    }
+    .btn:hover { background:var(--card-alt); }
+    .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .btn.primary:hover { background:var(--accent-hover); }
+    .btn.danger { background:var(--danger-bg); border-color:var(--danger-border); color:var(--danger-text); }
+    .btn[data-copied="true"] { background:var(--ok-bg); border-color:var(--ok-border); color:var(--ok-text); }
+    .trust-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:0 auto 36px; }
+    .metric { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; text-align:center; }
+    .metric strong { display:block; font-size:17px; }
+    .metric span { font-size:12px; color:var(--muted); }
+    .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; margin-bottom:44px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; min-width:0; }
     .card h3 { font-size:16px; margin-bottom:6px; }
     .card p { font-size:13.5px; color:var(--muted); }
-    .demo { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; margin-bottom:48px; }
-    .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
-    .tab { padding:6px 12px; border-radius:7px; font-size:12.5px; font-weight:600; background:#1e293b; color:var(--muted); border:1px solid transparent; cursor:pointer; }
-    .tab.active { background:#172554; color:#93c5fd; border-color:#3b82f6; }
-    pre { background:#020617; border:1px solid var(--border); border-radius:9px; padding:16px; overflow-x:auto; font-size:12.5px; color:#e2e8f0; line-height:1.5; }
-    .pricing { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:20px; }
-    .price-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; }
+    .demo { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:48px; }
+    .demo h2 { font-size:20px; margin-bottom:4px; }
+    .demo-sub { font-size:13.5px; color:var(--muted); margin-bottom:16px; }
+    .sim-grid { display:grid; grid-template-columns:minmax(0,300px) minmax(0,1fr); gap:16px; align-items:start; }
+    @media (max-width:820px) { .sim-grid { grid-template-columns:minmax(0,1fr); } }
+    .sim-app { background:var(--card-alt); border:1px solid var(--border); border-radius:11px; padding:16px; display:grid; gap:10px; }
+    .sim-app label { font-size:12.5px; color:var(--muted); display:grid; gap:4px; }
+    .sim-app input {
+      width:100%; min-height:44px; padding:8px 10px; border-radius:8px; font-size:13.5px;
+      border:1px solid var(--border-strong); background:var(--card); color:var(--text);
+    }
+    .sim-log { font-size:12px; padding:10px; border-radius:8px; background:var(--card); border:1px solid var(--border); color:var(--muted); display:grid; gap:4px; }
+    .sim-log strong { color:var(--text); }
+    .sim-out { min-width:0; }
+    .tabs { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center; }
+    .tab {
+      min-height:44px; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600;
+      background:var(--card-alt); color:var(--muted); border:1px solid var(--border); cursor:pointer;
+    }
+    .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .copy-btn { margin-left:auto; }
+    pre {
+      background:var(--code-bg); border:1px solid var(--border); border-radius:9px; padding:14px;
+      overflow-x:auto; font-size:12.5px; color:var(--code-text); line-height:1.5; max-width:100%;
+    }
+    .section-title { text-align:center; font-size:25px; margin-bottom:8px; }
+    .section-sub { text-align:center; color:var(--muted); font-size:14.5px; margin-bottom:20px; }
+    .pricing { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px; margin-bottom:48px; }
+    .price-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; display:flex; flex-direction:column; }
     .price-card.featured { border-color:var(--accent); box-shadow:0 0 0 1px rgba(59,130,246,.35); }
-    .price { font-size:32px; font-weight:800; margin:10px 0; }
-    .price span { font-size:14px; font-weight:500; color:var(--muted); }
-    ul { list-style:none; margin:14px 0 20px; }
-    li { font-size:13.5px; color:#cbd5e1; margin-bottom:7px; }
-    li::before { content:"✓ "; color:var(--accent2); font-weight:700; }
-    footer { text-align:center; color:#64748b; font-size:12.5px; margin-top:48px; }
+    .price { font-size:30px; font-weight:800; margin:10px 0; }
+    .price span { font-size:13.5px; font-weight:500; color:var(--muted); }
+    .price-card ul { list-style:none; margin:12px 0 20px; flex:1; }
+    .price-card li { font-size:13.5px; color:var(--muted); margin-bottom:7px; }
+    .price-card li::before { content:"✓ "; color:var(--accent2); font-weight:700; }
+    .faq { max-width:820px; margin:0 auto 40px; display:grid; gap:10px; }
+    .faq details { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; }
+    .faq summary { cursor:pointer; font-weight:700; font-size:14.5px; padding:4px 0; }
+    .faq p { margin-top:8px; font-size:13.5px; color:var(--muted); }
+    footer { text-align:center; color:var(--muted); font-size:12.5px; margin-top:40px; padding-top:20px; border-top:1px solid var(--border); }
+    footer a { color:var(--text); }
   </style>
 </head>
 <body>
+  <a href="#main" class="skip-link" data-i18n="skip">Skip to main content</a>
   <div class="wrap">
-    <nav>
-      <div class="logo"><span class="dot"></span> ReproSnap</div>
-      <span class="pill">100% Local-First · $0 AI API Cost</span>
+    <nav aria-label="Primary navigation">
+      <div class="logo"><span class="dot" aria-hidden="true"></span> ReproSnap</div>
+      <div class="nav-controls">
+        <span class="pill" data-i18n="pill">v0.3.3 · 100% Local-First · $0 AI Cost</span>
+        <button type="button" id="langBtn" class="ctrl-btn" aria-label="Switch language">한국어</button>
+        <button type="button" id="themeBtn" class="ctrl-btn" aria-label="Toggle light or dark theme">Light</button>
+      </div>
     </nav>
 
-    <section class="hero">
-      <h1>Copy a bug report from your browser.</h1>
-      <p>Open ReproSnap on the page, repeat the problem, then reopen it to copy your steps and errors into a ticket or chat.</p>
-      <div class="cta-row">
-        <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn primary">Install from Chrome Web Store (Free)</a>
-        <a href="#demo" class="btn">See a sample report</a>
-      </div>
-    </section>
-
-    <section class="grid3">
-      <div class="card">
-        <h3>Zero-Copy Local Agent Bridge</h3>
-        <p>Click once to write sanitized <code>bug-context.md</code> and <code>repro.spec.ts</code> straight into <code>.reprosnap/latest/</code> in your repo.</p>
-      </div>
-      <div class="card">
-        <h3>Privacy-First Secret Redaction</h3>
-        <p>Automatically strips Bearer/Basic auth, JWTs, GitHub/AWS/OpenAI keys, OAuth hash tokens, and emails before anything leaves your tab.</p>
-      </div>
-      <div class="card">
-        <h3>Deterministic Causal Chain</h3>
-        <p>Auto-correlates Click → Failed XHR/Fetch (with 1KB error body) → Console Error without burning a single LLM token.</p>
-      </div>
-    </section>
-
-    <section id="demo" class="demo">
-      <div class="tabs">
-        <button class="tab active" onclick="showTab('md', this)">Claude / Cursor Bundle (.md)</button>
-        <button class="tab" onclick="showTab('pw', this)">Playwright Repro (.spec.ts)</button>
-      </div>
-      <pre id="demoCode"># Bug Reproduction Bundle (ReproSnap v0.3)
-
-- **URL**: https://app.example.com/checkout
-- **Viewport**: 1440x900
-- **Trigger Chain (Auto-Correlated)**: Click "Pay Now" -> POST /api/orders -> 500 (142ms) -> TypeError: Cannot read 'orderId'
-
-## 1. Console & Runtime Errors (1)
-1. `[console.error]` TypeError: Cannot read properties of undefined (reading 'orderId')
-
-## 2. Failed Network Requests (1)
-1. `[xhr] POST 500` https://api.example.com/orders (142ms)
-   - Response: `{"error":"COUPON_EXPIRED","token":"[REDACTED]"}`
-
-## 3. Interaction Trail (2 steps)
-1. Fill `input[placeholder]` with `SAVE20` ("Coupon code")
-2. Click `button#pay` ("Pay Now")</pre>
-    </section>
-
-    <section id="pricing">
-      <h2 style="text-align:center;font-size:26px;margin-bottom:8px;">Simple, Developer-Friendly Pricing</h2>
-      <div class="pricing">
-        <div class="price-card">
-          <h3>Free</h3>
-          <div class="price">$0 <span>/ forever</span></div>
-          <ul>
-            <li>Copy reports with steps and errors, or open a GitHub issue draft</li>
-            <li>Download HTML or JSON, with an optional screenshot</li>
-            <li>Copy a Playwright test or send files through the local bridge</li>
-          </ul>
-          <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn" style="display:block;text-align:center;">Install Chrome Extension (Free)</a>
+    <main id="main">
+      <section class="hero">
+        <h1 data-i18n="heroTitle">Turn any browser crash into a Playwright test in 1 click.</h1>
+        <p data-i18n="heroDesc">Capture console errors, failed fetch/XHR payloads, and click trails locally — automatically redacting JWTs, Bearer tokens, and emails before anything leaves your tab.</p>
+        <div class="cta-row">
+          <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn primary" data-i18n="ctaInstall">Install from Chrome Web Store (Free)</a>
+          <a href="#demo" class="btn" data-i18n="ctaDemo">Try 10-Second Bug Simulator</a>
         </div>
-        <div class="price-card featured">
-          <h3>Pro Indie · waitlist</h3>
-          <div class="price">$49 <span>one-time lifetime (or $9/mo)</span></div>
-          <ul>
-            <li>Planned team features include Linear and Jira issue sync.</li>
-          </ul>
-          <a href="https://github.com/jungkyuYang/reprosnap/issues/new?title=Pro+Early+Access+Request&amp;body=Hi!+I%27d+like+Pro+Early+Access+(Linear%2FJira%2FTeam+sync)+for+ReproSnap." target="_blank" rel="noopener noreferrer" class="btn primary" style="display:block;text-align:center;">Request Early Access — $49</a>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <footer><a href="https://github.com/jungkyuYang/reprosnap/issues/new?title=%5BProduct%20feedback%5D%20">ReproSnap feedback on GitHub</a> · <a href="https://github.com/jungkyuYang/reprosnap">Source on GitHub</a> · <a href="https://trendsbehind.blogspot.com/2026/12/how-to-turn-any-browser-bug-into.html">How capture works</a></footer>
+      <section class="trust-strip" aria-label="Verified engineering metrics">
+        <div class="metric"><strong>17 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
+        <div class="metric"><strong>0.028 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
+        <div class="metric"><strong>20+ PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong>3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
+      </section>
+
+      <section id="demo" class="demo" aria-labelledby="demoTitle">
+        <h2 id="demoTitle" data-i18n="demoTitle">Interactive Live Bug Simulator (Try in 2 Clicks)</h2>
+        <p class="demo-sub" data-i18n="demoSub">Click Pay Now below to trigger a simulated 500 API failure + console error with sensitive tokens, then watch ReproSnap redact secrets and generate ready-to-paste output.</p>
+
+        <div class="sim-grid">
+          <div class="sim-app" aria-label="Simulated checkout app">
+            <strong style="font-size:14px;" data-i18n="simAppTitle">Demo Checkout Page</strong>
+            <label>
+              <span data-i18n="simEmailLabel">Customer Email (redacted automatically)</span>
+              <input id="simEmail" type="email" value="alex.dev@example.com" />
+            </label>
+            <label>
+              <span data-i18n="simCouponLabel">Coupon Code</span>
+              <input id="simCoupon" type="text" value="SAVE20" />
+            </label>
+            <button type="button" class="btn danger" id="simCrashBtn" data-i18n="simCrashBtn">1. Click Pay Now (Trigger 500 Crash)</button>
+            <button type="button" class="btn" id="simResetBtn" data-i18n="simResetBtn">Reset Demo</button>
+            <div class="sim-log" id="simStatus" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="sim-out">
+            <div class="tabs" role="tablist" aria-label="Export output format">
+              <button type="button" role="tab" aria-selected="true" class="tab active" id="tabMd" data-tab="md" data-i18n="tabMd">AI Bug Report (.md)</button>
+              <button type="button" role="tab" aria-selected="false" class="tab" id="tabPw" data-tab="pw" data-i18n="tabPw">Playwright (.spec.ts)</button>
+              <button type="button" class="btn copy-btn" id="copySampleBtn" data-i18n="copyBtn">Copy Output</button>
+            </div>
+            <pre id="demoCode"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid3" aria-label="Core capabilities">
+        <article class="card">
+          <h3 data-i18n="f1Title">3 Core Exports Up Front</h3>
+          <p data-i18n="f1Desc">Copy an AI Markdown bundle, copy a Playwright <code>.spec.ts</code> test, or push straight to <code>.reprosnap/latest/</code> via the local bridge in 1 click.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="f2Title">Zero-Leak Local Redaction</h3>
+          <p data-i18n="f2Desc">Strips Bearer/Basic auth, JWTs, AWS/GitHub/OpenAI keys, OAuth hash tokens, and emails locally on your machine with zero network telemetry.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="f3Title">Deterministic Causal Chain</h3>
+          <p data-i18n="f3Desc">Correlates Click → Failed XHR/Fetch (1KB response snippet) → Console Error inside a 2.5s ring buffer at $0 AI token cost.</p>
+        </article>
+      </section>
+
+      <section id="compare" aria-labelledby="compareTitle" style="margin-bottom:44px;">
+        <h2 id="compareTitle" class="section-title">ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools</h2>
+        <p class="section-sub">Built for teams and solo developers who cannot upload internal staging data or session tokens to third-party cloud bug portals.</p>
+        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);">
+          <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:left;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border-strong);background:var(--card-alt);">
+                <th style="padding:12px 14px;">Capability</th>
+                <th style="padding:12px 14px;color:var(--accent2);">ReproSnap (Local-First)</th>
+                <th style="padding:12px 14px;">Cloud Recorders (e.g. Jam.dev)</th>
+                <th style="padding:12px 14px;">Manual F12 DevTools + HAR</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">Data Residency</td>
+                <td style="padding:11px 14px;">100% Local in Chrome (Zero cloud upload)</td>
+                <td style="padding:11px 14px;color:var(--muted);">Uploaded to vendor cloud links</td>
+                <td style="padding:11px 14px;color:var(--muted);">Local, manual file handling</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">Secret Redaction</td>
+                <td style="padding:11px 14px;">Automatic local masking (JWT, Bearer, AWS/GitHub keys, emails)</td>
+                <td style="padding:11px 14px;color:var(--muted);">Varies by plan / cloud settings</td>
+                <td style="padding:11px 14px;color:var(--muted);">None (HAR files leak raw tokens)</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">AI Coding Agent Export</td>
+                <td style="padding:11px 14px;">1-click Cursor / Claude Code Markdown + local repo bridge</td>
+                <td style="padding:11px 14px;color:var(--muted);">Cloud AI summary / ticket link</td>
+                <td style="padding:11px 14px;color:var(--muted);">Manual copy-paste of logs</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:11px 14px;font-weight:600;">Executable Playwright Spec</td>
+                <td style="padding:11px 14px;">Deterministic semantic <code>.spec.ts</code> ($0 AI tokens)</td>
+                <td style="padding:11px 14px;color:var(--muted);">Not default / paid AI add-on</td>
+                <td style="padding:11px 14px;color:var(--muted);">Manual test authoring</td>
+              </tr>
+              <tr>
+                <td style="padding:11px 14px;font-weight:600;">Permissions &amp; Cost</td>
+                <td style="padding:11px 14px;"><code>activeTab</code> only (no <code>&lt;all_urls&gt;</code>) · Free MIT</td>
+                <td style="padding:11px 14px;color:var(--muted);">Broad host access · Freemium/seat SaaS</td>
+                <td style="padding:11px 14px;color:var(--muted);">Built-in · High reporter friction</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="pricing" aria-labelledby="pricingTitle">
+        <h2 id="pricingTitle" class="section-title" data-i18n="pricingTitle">Simple, Honest Developer Pricing</h2>
+        <p class="section-sub" data-i18n="pricingSub">Everything you need for local debugging is free forever and MIT open source.</p>
+        <div class="pricing">
+          <article class="price-card">
+            <h3 data-i18n="freeName">Free · Local Unlimited (MIT)</h3>
+            <div class="price">$0 <span data-i18n="freeUnit">/ forever</span></div>
+            <ul>
+              <li data-i18n="free1">Unlimited local bug captures &amp; 8+ secret pattern redaction</li>
+              <li data-i18n="free2">1-click AI Markdown bundle &amp; executable Playwright .spec.ts</li>
+              <li data-i18n="free3">Loopback 127.0.0.1 local bridge (Origin 403 &amp; 2 MiB 413 guard)</li>
+              <li data-i18n="free4">Offline HTML / JSON export &amp; pre-filled GitHub issue draft</li>
+            </ul>
+            <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn primary" data-i18n="ctaInstall">Install from Chrome Web Store (Free)</a>
+          </article>
+          <article class="price-card featured">
+            <h3 data-i18n="proName">Pro / Team · Waitlist (Planned)</h3>
+            <div class="price">$49 <span data-i18n="proUnit">one-time indie waitlist</span></div>
+            <ul>
+              <li data-i18n="pro1">Planned: 1-click Linear &amp; Jira ticket sync</li>
+              <li data-i18n="pro2">Planned: Shared team repro archive &amp; CI regression runner</li>
+              <li data-i18n="pro3">Planned: Remote MCP / A2A agent workflow integration</li>
+            </ul>
+            <a href="https://github.com/jungkyuYang/reprosnap/issues/new?title=Pro+Early+Access+Request&amp;body=Hi!+I%27d+like+Pro+Early+Access+(Linear%2FJira%2FTeam+CI+sync)+for+ReproSnap." target="_blank" rel="noopener noreferrer" class="btn" data-i18n="ctaWaitlist">Join Waitlist on GitHub</a>
+          </article>
+        </div>
+      </section>
+
+      <section id="faq" aria-labelledby="faqTitle">
+        <h2 id="faqTitle" class="section-title" data-i18n="faqTitle">Frequently Asked Questions</h2>
+        <div class="faq">
+          <details open>
+            <summary data-i18n="q1">Does ReproSnap send my page data or tokens to an external server?</summary>
+            <p data-i18n="a1">No. Everything runs 100% locally in Chrome with zero analytics. Bearer tokens, JWTs, API keys, and emails are redacted locally before export.</p>
+          </details>
+          <details>
+            <summary data-i18n="q2">Why only 3 permissions (activeTab, scripting, storage)?</summary>
+            <p data-i18n="a2">ReproSnap avoids &lt;all_urls&gt; so it can never silently read tabs in the background. It only activates on the exact tab where you open the popup.</p>
+          </details>
+          <details>
+            <summary data-i18n="q3">How is the optional local agent bridge secured?</summary>
+            <p data-i18n="a3">It binds exclusively to 127.0.0.1, rejects untrusted web origins with HTTP 403, caps payloads at 2 MiB (HTTP 413), and sets nosniff / no-store headers.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <a href="privacy.html" data-i18n="footPrivacy">Privacy Policy</a> ·
+      <a href="https://github.com/jungkyuYang/reprosnap/blob/main/docs/ARCHITECTURE-DECISIONS.md" data-i18n="footAdr">Design History (ADRs)</a> ·
+      <a href="https://github.com/jungkyuYang/reprosnap" data-i18n="footGitHub">Source on GitHub</a> ·
+      <a href="https://github.com/jungkyuYang/reprosnap/issues/new?title=%5BProduct%20feedback%5D%20" data-i18n="footFeedback">Feedback</a>
+    </footer>
   </div>
 
   <script>
-    const SAMPLES = {
-      md: document.getElementById("demoCode").textContent,
-      pw: `import { test, expect } from '@playwright/test';\n\ntest('repro captured by ReproSnap', async ({ page }) => {\n  const consoleErrors: string[] = [];\n  const failedResponses: string[] = [];\n\n  page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });\n  page.on('response', (res) => { if (res.status() >= 400) failedResponses.push(\`\${res.status()} \${res.url()}\`); });\n\n  await page.setViewportSize({ width: 1440, height: 900 });\n  await page.goto("https://app.example.com/checkout", { waitUntil: 'domcontentloaded' });\n\n  await page.getByPlaceholder("Coupon code").first().fill("SAVE20");\n  await page.getByRole("button", { name: "Pay Now" }).first().click();\n\n  expect(consoleErrors).toEqual([]);\n  expect(failedResponses).toEqual([]);\n});`
+    const I18N = {
+      en: {
+        skip: "Skip to main content",
+        pill: "v0.3.3 · 100% Local-First · $0 AI Cost",
+        langBtn: "한국어",
+        heroTitle: "Turn any browser crash into a Playwright test in 1 click.",
+        heroDesc: "Capture console errors, failed fetch/XHR payloads, and click trails locally — automatically redacting JWTs, Bearer tokens, and emails before anything leaves your tab.",
+        ctaInstall: "Install from Chrome Web Store (Free)",
+        ctaDemo: "Try 10-Second Bug Simulator",
+        m1: "Zero runtime dependencies",
+        m2: "Local redaction + spec p50",
+        m3: "Automated tests + CI",
+        m4: "activeTab · scripting · storage",
+        demoTitle: "Interactive Live Bug Simulator (Try in 2 Clicks)",
+        demoSub: "Click Pay Now below to trigger a simulated 500 API failure + console error with sensitive tokens, then watch ReproSnap redact secrets and generate ready-to-paste output.",
+        simAppTitle: "Demo Checkout Page",
+        simEmailLabel: "Customer Email (redacted automatically)",
+        simCouponLabel: "Coupon Code",
+        simCrashBtn: "1. Click Pay Now (Trigger 500 Crash)",
+        simResetBtn: "Reset Demo",
+        tabMd: "AI Bug Report (.md)",
+        tabPw: "Playwright (.spec.ts)",
+        copyBtn: "Copy Output",
+        copiedBtn: "Copied ✓",
+        f1Title: "3 Core Exports Up Front",
+        f1Desc: "Copy an AI Markdown bundle, copy a Playwright .spec.ts test, or push straight to .reprosnap/latest/ via the local bridge in 1 click.",
+        f2Title: "Zero-Leak Local Redaction",
+        f2Desc: "Strips Bearer/Basic auth, JWTs, AWS/GitHub/OpenAI keys, OAuth hash tokens, and emails locally on your machine with zero network telemetry.",
+        f3Title: "Deterministic Causal Chain",
+        f3Desc: "Correlates Click → Failed XHR/Fetch (1KB response snippet) → Console Error inside a 2.5s ring buffer at $0 AI token cost.",
+        pricingTitle: "Simple, Honest Developer Pricing",
+        pricingSub: "Everything you need for local debugging is free forever and MIT open source.",
+        freeName: "Free · Local Unlimited (MIT)",
+        freeUnit: "/ forever",
+        free1: "Unlimited local bug captures & 8+ secret pattern redaction",
+        free2: "1-click AI Markdown bundle & executable Playwright .spec.ts",
+        free3: "Loopback 127.0.0.1 local bridge (Origin 403 & 2 MiB 413 guard)",
+        free4: "Offline HTML / JSON export & pre-filled GitHub issue draft",
+        proName: "Pro / Team · Waitlist (Planned)",
+        proUnit: "one-time indie waitlist",
+        pro1: "Planned: 1-click Linear & Jira ticket sync",
+        pro2: "Planned: Shared team repro archive & CI regression runner",
+        pro3: "Planned: Remote MCP / A2A agent workflow integration",
+        ctaWaitlist: "Join Waitlist on GitHub",
+        faqTitle: "Frequently Asked Questions",
+        q1: "Does ReproSnap send my page data or tokens to an external server?",
+        a1: "No. Everything runs 100% locally in Chrome with zero analytics. Bearer tokens, JWTs, API keys, and emails are redacted locally before export.",
+        q2: "Why only 3 permissions (activeTab, scripting, storage)?",
+        a2: "ReproSnap avoids <all_urls> so it can never silently read tabs in the background. It only activates on the exact tab where you open the popup.",
+        q3: "How is the optional local agent bridge secured?",
+        a3: "It binds exclusively to 127.0.0.1, rejects untrusted web origins with HTTP 403, caps payloads at 2 MiB (HTTP 413), and sets nosniff / no-store headers.",
+        footPrivacy: "Privacy Policy",
+        footAdr: "Design History (ADRs)",
+        footGitHub: "Source on GitHub",
+        footFeedback: "Feedback"
+      },
+      ko: {
+        skip: "본문 바로가기",
+        pill: "v0.3.3 · 100% 로컬 처리 · AI 토큰 $0",
+        langBtn: "EN",
+        heroTitle: "브라우저 버그를 1클릭으로 Playwright 테스트와 AI 리포트로.",
+        heroDesc: "콘솔 에러, 실패한 fetch/XHR 응답, 클릭 흐름을 100% 로컬에서 수집하고 JWT·Bearer 토큰·이메일을 자동 마스킹해 즉시 복사합니다.",
+        ctaInstall: "Chrome 웹 스토어에서 무료 설치",
+        ctaDemo: "10초 라이브 버그 시뮬레이터 체험",
+        m1: "런타임 외부 의존성 0개",
+        m2: "로컬 마스킹+코드 생성 p50",
+        m3: "자동 테스트 + CI 검증",
+        m4: "최소 권한 3종 (all_urls 미사용)",
+        demoTitle: "인터랙티브 라이브 버그 시뮬레이터 (2클릭 체험)",
+        demoSub: "아래 결제 버튼을 눌러 500 API 실패와 콘솔 에러를 발생시켜 보세요. 민감 토큰이 로컬에서 즉시 마스킹되고 AI 프롬프트·Playwright 코드가 생성됩니다.",
+        simAppTitle: "데모 결제 화면",
+        simEmailLabel: "고객 이메일 (자동 마스킹 대상)",
+        simCouponLabel: "쿠폰 코드",
+        simCrashBtn: "1. 결제하기 클릭 (500 에러 발생)",
+        simResetBtn: "초기화",
+        tabMd: "AI 버그 리포트 (.md)",
+        tabPw: "Playwright (.spec.ts)",
+        copyBtn: "결과 복사",
+        copiedBtn: "복사됨 ✓",
+        f1Title: "핵심 출력 3종 팝업 즉시 노출",
+        f1Desc: "AI 마크다운 복사, Playwright .spec.ts 복사, 로컬 에이전트 브릿지 전송을 메뉴 탐색 없이 1클릭으로 바로 실행합니다.",
+        f2Title: "Zero-Leak 로컬 자동 마스킹",
+        f2Desc: "Bearer/Basic 인증, JWT, AWS·GitHub·OpenAI 키, OAuth 해시 토큰, 이메일을 외부 전송 없이 브라우저 내부에서 즉시 가립니다.",
+        f3Title: "2.5초 인과 링 버퍼 (토큰 $0)",
+        f3Desc: "클릭 → 실패한 XHR/Fetch(1KB 응답) → 콘솔 에러를 결정적으로 연결해 LLM 토큰 비용 없이 실행 가능한 테스트 코드를 만듭니다.",
+        pricingTitle: "단순하고 투명한 가격 정책",
+        pricingSub: "로컬 디버깅의 모든 핵심 기능은 MIT 오픈소스로 평생 무료입니다.",
+        freeName: "Free · 로컬 무제한 (MIT)",
+        freeUnit: "/ 평생 무료",
+        free1: "로컬 버그 캡처 무제한 & 8종+ 민감정보 자동 마스킹",
+        free2: "1클릭 AI 마크다운 번들 & 실행 가능한 Playwright .spec.ts",
+        free3: "127.0.0.1 로컬 브릿지 (Origin 403 · 2 MiB 413 보안 가드)",
+        free4: "오프라인 HTML/JSON 내보내기 & GitHub 이슈 초안 자동 생성",
+        proName: "Pro / Team · 대기자 모집 (예정)",
+        proUnit: "인디 1회 결제 대기자",
+        pro1: "예정: Linear · Jira 1클릭 이슈 동기화",
+        pro2: "예정: 팀 공용 재현 아카이브 & CI 회귀 실행기",
+        pro3: "예정: 원격 MCP / A2A 에이전트 워크플로우 연동",
+        ctaWaitlist: "GitHub에서 대기자 등록",
+        faqTitle: "자주 묻는 질문",
+        q1: "페이지 데이터나 토큰이 외부 서버로 전송되나요?",
+        a1: "아니요. 100% 브라우저 로컬에서만 동작하며 분석 텔레메트리가 없습니다. JWT·Bearer 토큰·API 키·이메일은 내보내기 전 로컬에서 자동 마스킹됩니다.",
+        q2: "왜 activeTab, scripting, storage 3개 권한만 쓰나요?",
+        a2: "<all_urls> 광범위 권한을 쓰지 않아 백그라운드에서 탭을 몰래 읽을 수 없으며, 사용자가 팝업을 연 탭에서만 동작합니다.",
+        q3: "선택형 로컬 에이전트 브릿지는 안전한가요?",
+        a3: "127.0.0.1 전용 바인딩, 비허용 웹 Origin HTTP 403 차단, 2 MiB 페이로드 상한(HTTP 413), nosniff/no-store 헤더가 자동 테스트로 잠겨 있습니다.",
+        footPrivacy: "개인정보 처리방침",
+        footAdr: "설계 히스토리 (ADR)",
+        footGitHub: "GitHub 소스코드",
+        footFeedback: "피드백 남기기"
+      }
     };
-    function showTab(key, btn) {
-      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      document.getElementById("demoCode").textContent = SAMPLES[key];
+
+    function redact(text) {
+      return String(text || "")
+        .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{12,}/gi, "Bearer [REDACTED]")
+        .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{8,}/g, "[REDACTED_JWT]")
+        .replace(/AKIA[0-9A-Z]{16}/g, "[REDACTED_AWS_KEY]")
+        .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]");
     }
+
+    let lang = "en";
+    let currentTab = "md";
+    let simState = { triggered: false, count: 0 };
+
+    function buildOutputs() {
+      const email = document.getElementById("simEmail").value.trim() || "alex.dev@example.com";
+      const coupon = document.getElementById("simCoupon").value.trim() || "SAVE20";
+      const rawUrl = `https://app.example.com/checkout?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.demoSig123456`;
+      const rawErr = `TypeError: Cannot read properties of undefined (reading 'orderId') [Bearer sk-proj-99887766554433221100aabb]`;
+      const rawResp = `{"error":"COUPON_EXPIRED","coupon":"${coupon}","email":"${email}","aws":"AKIAIOSFODNN7EXAMPLE"}`;
+
+      const safeUrl = redact(rawUrl);
+      const safeErr = redact(rawErr);
+      const safeResp = redact(rawResp);
+      const safeEmail = redact(email);
+
+      const md = [
+        `# Bug Reproduction Bundle (ReproSnap v0.3.3${simState.triggered ? ` · Live Sim #${simState.count}` : ""})`,
+        ``,
+        `- **URL**: ${safeUrl}`,
+        `- **Trigger Chain (2.5s Ring Buffer)**: Click "Pay Now" -> POST /api/v1/checkout -> 500 (142ms) -> TypeError`,
+        ``,
+        `## 1. Console & Runtime Errors (1)`,
+        `1. \`[console.error]\` ${safeErr}`,
+        ``,
+        `## 2. Failed Network Requests (1)`,
+        `1. \`[fetch] POST 500\` https://api.example.com/v1/checkout (142ms)`,
+        `   - Response: \`${safeResp}\``,
+        ``,
+        `## 3. Interaction Trail (3 steps)`,
+        `1. Fill \`input[type="email"]\` with \`${safeEmail}\``,
+        `2. Fill \`input[placeholder="Coupon"]\` with \`${coupon}\``,
+        `3. Click \`button[data-testid="pay-now"]\` ("Pay Now")`
+      ].join("\n");
+
+      const pw = [
+        `import { test, expect } from '@playwright/test';`,
+        ``,
+        `test('repro captured by ReproSnap (Zero-Leak)', async ({ page }) => {`,
+        `  const consoleErrors: string[] = [];`,
+        `  const failedResponses: string[] = [];`,
+        ``,
+        `  page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });`,
+        `  page.on('response', (res) => { if (res.status() >= 400) failedResponses.push(\`\${res.status()} \${res.url()}\`); });`,
+        ``,
+        `  await page.goto(${JSON.stringify(safeUrl)}, { waitUntil: 'domcontentloaded' });`,
+        `  await page.getByLabel('Customer Email').fill(${JSON.stringify(safeEmail)});`,
+        `  await page.getByLabel('Coupon Code').fill(${JSON.stringify(coupon)});`,
+        `  await page.getByTestId('pay-now').click();`,
+        ``,
+        `  expect(consoleErrors).toEqual([]);`,
+        `  expect(failedResponses).toEqual([]);`,
+        `});`
+      ].join("\n");
+
+      return { md, pw };
+    }
+
+    function renderSim() {
+      const t0 = performance.now();
+      const out = buildOutputs();
+      const elapsed = Math.max(0.02, performance.now() - t0).toFixed(2);
+      document.getElementById("demoCode").textContent = out[currentTab];
+      const statusEl = document.getElementById("simStatus");
+      if (simState.triggered) {
+        statusEl.innerHTML = lang === "ko"
+          ? `<strong>캡처 완료 (#${simState.count} · ${elapsed}ms)</strong><span>1 click · 1 HTTP 500 · 1 TypeError · JWT/Bearer/AWS/Email 4종 자동 마스킹됨</span>`
+          : `<strong>Captured (#${simState.count} · ${elapsed}ms)</strong><span>1 click · 1 HTTP 500 · 1 TypeError · JWT/Bearer/AWS/Email redacted locally</span>`;
+      } else {
+        statusEl.innerHTML = lang === "ko"
+          ? `<strong>샘플 로드됨</strong><span>위 빨간 버튼을 눌러 실제 500 크래시 캡처와 마스킹을 바로 체험해 보세요.</span>`
+          : `<strong>Sample ready</strong><span>Click the red button above to simulate a live 500 crash &amp; instant local redaction.</span>`;
+      }
+    }
+
+    function applyI18n() {
+      document.documentElement.lang = lang;
+      const dict = I18N[lang];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.getElementById("langBtn").textContent = dict.langBtn;
+      const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+      document.getElementById("themeBtn").textContent = isDark ? (lang === "ko" ? "라이트" : "Light") : (lang === "ko" ? "다크" : "Dark");
+      renderSim();
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      try { localStorage.setItem("reprosnap.theme", theme); } catch {}
+      applyI18n();
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll(".tab").forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        renderSim();
+      });
+    });
+
+    document.getElementById("simCrashBtn").addEventListener("click", () => {
+      simState = { triggered: true, count: simState.count + 1 };
+      renderSim();
+    });
+    document.getElementById("simResetBtn").addEventListener("click", () => {
+      document.getElementById("simEmail").value = "alex.dev@example.com";
+      document.getElementById("simCoupon").value = "SAVE20";
+      simState = { triggered: false, count: 0 };
+      renderSim();
+    });
+    document.getElementById("copySampleBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("copySampleBtn");
+      const out = buildOutputs()[currentTab];
+      try {
+        await navigator.clipboard.writeText(out);
+        btn.textContent = I18N[lang].copiedBtn;
+        btn.setAttribute("data-copied", "true");
+        setTimeout(() => {
+          btn.textContent = I18N[lang].copyBtn;
+          btn.removeAttribute("data-copied");
+        }, 1200);
+      } catch {
+        btn.textContent = "Ctrl+C";
+      }
+    });
+    document.getElementById("langBtn").addEventListener("click", () => {
+      lang = lang === "en" ? "ko" : "en";
+      applyI18n();
+    });
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      applyTheme(next);
+    });
+
+    const savedTheme = (() => { try { return localStorage.getItem("reprosnap.theme"); } catch { return null; } })();
+    const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    applyTheme(savedTheme || (prefersLight ? "light" : "dark"));
   </script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jungkyuyang.github.io/reprosnap/sitemap.xml
