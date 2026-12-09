@@ -1,6 +1,6 @@
 # ReproSnap — One-Click Bug Capture to AI Agent & Playwright Repro
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.3-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.0-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
 [![CI](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml/badge.svg)](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml)
 [![Live Landing](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-1e293b?style=for-the-badge)](https://jungkyuyang.github.io/reprosnap/)
 [![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(16.9%20KB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
@@ -30,13 +30,22 @@ To report another problem on the same page, choose **Start next report** after c
 ## Give feedback on ReproSnap
 Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issue draft asks what you tried and what worked or got in the way. It includes the extension version. You choose what to write and submit. You can also [open product feedback on GitHub](https://github.com/jungkyuYang/reprosnap/issues/new?title=%5BProduct%20feedback%5D%20).
 
+## Why Local-First? (ReproSnap vs. Cloud Recorders vs. Manual DevTools)
+| Capability | **ReproSnap (Local-First MIT)** | Cloud Recorders (e.g. Jam.dev) | Manual F12 + HAR |
+|---|---|---|---|
+| **Data Residency** | 100% local in Chrome (zero cloud upload) | Uploaded to vendor cloud links | Local, manual file handling |
+| **Secret Redaction** | Automatic local masking (JWT, Bearer, AWS/GitHub keys, emails) | Plan / cloud setting dependent | None (HAR leaks raw tokens) |
+| **AI Coding Agent Export** | 1-click Cursor / Claude Code Markdown + local repo bridge | Cloud summary link | Manual copy-paste |
+| **Executable Playwright Spec** | Deterministic semantic `.spec.ts` ($0 AI tokens) | Paid add-on / not default | Manual authoring |
+| **Permissions & Cost** | `activeTab` only (no `<all_urls>`) · Free MIT | Broad host access · Freemium SaaS | Built-in · high friction |
+
 ## Engineering Highlights (Verified)
 | Dimension | Measured Implementation |
 |---|---|
-| **Package Footprint** | **16.9 KB** (`dist/reprosnap-v0.3.3.zip`, 11 files) · **0 runtime npm dependencies** |
+| **Release & Candidate** | Chrome Web Store live **`v0.3.0`** · Local candidate **`v0.3.3`** (**16.9 KB** zip, 0 runtime npm dependencies) |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
-| **Automated Verification** | `npm test` **20 / 20 PASS** (`node:test`, ~213ms) · Benchmark **p50 0.028ms / p95 0.120ms** (`0` secret leaks) · GitHub Actions CI |
+| **Automated Verification** | `npm test` **23 / 23 PASS** (`node:test`) · Benchmark **p50 0.028ms / p95 0.120ms** (`0` secret leaks) · GitHub Actions CI |
 | **Product Story & ADRs** | [Product Story & Evidence](docs/PRODUCT-STORY-AND-EVIDENCE.md) · [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) |
 
 ## Local Zero-Copy Bridge (Optional)
@@ -47,6 +56,6 @@ node bin/reprosnap-bridge.mjs
 
 ## Run Automated Tests & Package for CWS
 ```bash
-npm test      # 20 tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security
+npm test      # 23 tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, Pages sync
 npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.3.zip
 ```
