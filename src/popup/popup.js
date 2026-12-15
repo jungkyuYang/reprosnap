@@ -1,4 +1,4 @@
-import { sanitizeSnapshot } from "../core/sanitizer.js";
+import { sanitizeSnapshot, countRedactions } from "../core/sanitizer.js";
 import {
   generateAgentMarkdown,
   generatePlaywrightSpec,
@@ -26,6 +26,23 @@ function createChromeAdapter(chrome) {
     setGhRepo: async (ghRepo) => {
       try {
         await chrome.storage.local.set({ ghRepo });
+      } catch {}
+    },
+    getImpactStats: async () => {
+      try {
+        const saved = await chrome.storage?.local?.get?.(["reprosnapStats"]);
+        const s = saved?.reprosnapStats;
+        return {
+          exportsCount: Math.max(0, Math.trunc(Number(s?.exportsCount) || 0)),
+          secretsShielded: Math.max(0, Math.trunc(Number(s?.secretsShielded) || 0)),
+        };
+      } catch {
+        return { exportsCount: 0, secretsShielded: 0 };
+      }
+    },
+    setImpactStats: async (reprosnapStats) => {
+      try {
+        await chrome.storage?.local?.set?.({ reprosnapStats });
       } catch {}
     },
     getDraftNote: async () => {
@@ -69,9 +86,27 @@ export function mountPopup({
 
   let rawSnapshot = null;
   let annotatedDataUrl = null;
+  let previewPromise = null;
+  let impactStats = { exportsCount: 0, secretsShielded: 0 };
   let primaryAction = null;
   let recordingTarget = null;
   let manualCopyKind = null; // "markdown" | "playwright" | null
+
+  function renderImpactBadge() {
+    const tag = $("privacyTag");
+    if (!tag || impactStats.exportsCount <= 0) return;
+    tag.textContent = `🛡️ ${impactStats.exportsCount} repro${impactStats.exportsCount === 1 ? "" : "s"} · ${impactStats.secretsShielded} shielded`;
+  }
+
+  function recordExportImpact() {
+    if (!rawSnapshot) return;
+    impactStats = {
+      exportsCount: impactStats.exportsCount + 1,
+      secretsShielded: impactStats.secretsShielded + countRedactions(rawSnapshot),
+    };
+    renderImpactBadge();
+    void api.setImpactStats(impactStats);
+  }
 
   const setStatus = (msg, tone = "info") => {
     const el = $("status");
@@ -154,33 +189,43 @@ export function mountPopup({
     }
   }
 
-  function renderAnnotatedPreview(snapshot) {
-    if (!snapshot?.screenshotDataUrl || typeof Image !== "function") return;
-    const img = new Image();
-    img.onload = () => {
-      const canvas = $("previewCanvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      for (const dot of computeClickAnnotations(snapshot, img.naturalWidth, img.naturalHeight)) {
-        ctx.beginPath();
-        ctx.arc(dot.cx, dot.cy, dot.radius, 0, Math.PI * 2);
-        ctx.fillStyle = "#ef4444";
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#ffffff";
-        ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `bold ${Math.round(dot.radius * 1.1)}px sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(dot.index), dot.cx, dot.cy);
-      }
-      annotatedDataUrl = canvas.toDataURL("image/png");
-      $("incShot").disabled = false;
-    };
-    img.src = snapshot.screenshotDataUrl;
+  function ensureAnnotatedPreview() {
+    if (annotatedDataUrl) return Promise.resolve(annotatedDataUrl);
+    if (!rawSnapshot?.screenshotDataUrl || typeof Image !== "function") return Promise.resolve(null);
+    if (previewPromise) return previewPromise;
+    previewPromise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = $("previewCanvas");
+        if (!canvas?.getContext) {
+          resolve(null);
+          return;
+        }
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        for (const dot of computeClickAnnotations(rawSnapshot, img.naturalWidth, img.naturalHeight)) {
+          ctx.beginPath();
+          ctx.arc(dot.cx, dot.cy, dot.radius, 0, Math.PI * 2);
+          ctx.fillStyle = "#ef4444";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `bold ${Math.round(dot.radius * 1.1)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(dot.index), dot.cx, dot.cy);
+        }
+        annotatedDataUrl = canvas.toDataURL("image/png");
+        resolve(annotatedDataUrl);
+      };
+      img.onerror = () => resolve(null);
+      img.src = rawSnapshot.screenshotDataUrl;
+    });
+    return previewPromise;
   }
 
   async function copyReport() {
@@ -206,6 +251,7 @@ export function mountPopup({
           $("primaryBtn").textContent = "Copy again";
           flashButton($("primaryBtn"), "Copied ✓");
         }
+        recordExportImpact();
         promoteResetButton();
       },
     });
@@ -229,6 +275,7 @@ export function mountPopup({
         if (!res.ok || !data.ok) throw new Error(data.error || "Bridge rejected payload");
         $("sendAgentBtn").textContent = original;
         flashButton($("sendAgentBtn"), "Sent ✓");
+        recordExportImpact();
         setStatus("Sent to .reprosnap/latest/ (bug-context.md + repro.spec.ts)!");
       } catch {
         setStatus("Local agent unavailable. Copy the report instead, or start the local bridge.", "error");
@@ -267,7 +314,9 @@ export function mountPopup({
 
   $("copyAgentBtn").addEventListener("click", copyReport);
   $("incShot").addEventListener("change", () => {
-    $("previewWrap").hidden = !$("incShot").checked;
+    const checked = Boolean($("incShot").checked);
+    $("previewWrap").hidden = !checked;
+    if (checked) void ensureAnnotatedPreview();
   });
 
   $("copyPwBtn").addEventListener("click", async () => {
@@ -285,19 +334,22 @@ export function mountPopup({
         manualCopyKind = null;
         flashButton($("copyPwBtn"), "Copied ✓");
         setStatus("Copied Playwright .spec.ts repro!");
+        recordExportImpact();
         promoteResetButton();
       },
     });
   });
 
-  $("htmlBtn").addEventListener("click", () => {
+  $("htmlBtn").addEventListener("click", async () => {
     if (!rawSnapshot) return;
     const includeScreenshot = Boolean($("incShot")?.checked);
+    const shot = includeScreenshot ? await ensureAnnotatedPreview() : null;
     const html = generateHtmlReport(rawSnapshot, {
       userNote: $("note").value,
-      annotatedScreenshotDataUrl: includeScreenshot ? annotatedDataUrl : null,
+      annotatedScreenshotDataUrl: shot,
     });
     downloadBlob(html, "text/html;charset=utf-8", `reprosnap-report-${Date.now()}.html`);
+    recordExportImpact();
     setStatus("Exported self-contained offline HTML report!");
   });
 
@@ -306,12 +358,14 @@ export function mountPopup({
     const includeScreenshot = Boolean($("incShot")?.checked);
     const json = generateJsonBundle(rawSnapshot, { includeScreenshot, userNote: $("note").value });
     downloadBlob(json, "application/json", `reprosnap-${Date.now()}.json`);
+    recordExportImpact();
     setStatus(includeScreenshot ? "Downloaded JSON (with unredacted screenshot)." : "Downloaded sanitized JSON bundle.");
   });
 
   $("pwDownloadBtn")?.addEventListener("click", () => {
     if (!rawSnapshot) return;
     downloadBlob(generatePlaywrightSpec(rawSnapshot), "text/typescript;charset=utf-8", `reprosnap-${Date.now()}.spec.ts`);
+    recordExportImpact();
     setStatus("Downloaded Playwright .spec.ts repro file!");
   });
 
@@ -328,6 +382,7 @@ export function mountPopup({
     try {
       const issueUrl = buildGitHubIssueUrl(repo, rawSnapshot, $("note").value);
       await api.setGhRepo(repo);
+      recordExportImpact();
       api.openTab(issueUrl);
     } catch (err) {
       setStatus(err?.message || "Invalid repo format (use owner/repo).", "error");
@@ -336,6 +391,7 @@ export function mountPopup({
 
   $("openLinearBtn")?.addEventListener("click", () => {
     if (!rawSnapshot) return;
+    recordExportImpact();
     api.openTab(buildLinearIssueUrl(rawSnapshot, $("note").value));
     setStatus("Opened pre-filled Linear issue draft!");
   });
@@ -357,6 +413,7 @@ export function mountPopup({
         manualCopyKind = null;
         flashButton($("openReproWebBtn"), "Copied ✓");
         setStatus("Copied redacted report & opening ReproWeb Agent…");
+        recordExportImpact();
         promoteResetButton();
         api.openTab(agentUrl);
       },
@@ -366,10 +423,15 @@ export function mountPopup({
   async function init() {
     const feedbackLink = $("feedbackLink");
     feedbackLink.href = buildFeedbackIssueUrl(feedbackLink.href, api.getVersion());
-    const savedRepo = await api.getGhRepo();
+    const [savedRepo, draftNote, savedStats] = await Promise.all([
+      api.getGhRepo(),
+      api.getDraftNote(),
+      api.getImpactStats(),
+    ]);
     if (savedRepo) $("ghRepo").value = savedRepo;
-    const draftNote = await api.getDraftNote();
     if (draftNote && !$("note").value) $("note").value = draftNote;
+    impactStats = savedStats;
+    renderImpactBadge();
 
     let captureSettled = false;
     const captureTimer = setTimeout(() => {
@@ -384,8 +446,10 @@ export function mountPopup({
       captureSettled = true;
       clearTimeout(captureTimer);
       rawSnapshot = res?.ok ? res.snapshot : null;
+      annotatedDataUrl = null;
+      previewPromise = null;
       applyViewModel(deriveCaptureViewModel(res || { ok: false }));
-      if (rawSnapshot) renderAnnotatedPreview(rawSnapshot);
+      if (rawSnapshot?.screenshotDataUrl && $("incShot")) $("incShot").disabled = false;
     });
   }
 

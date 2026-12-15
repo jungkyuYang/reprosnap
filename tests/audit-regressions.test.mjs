@@ -5,7 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
-import { sanitizeSnapshot, sanitizeText, REDACTION_PATTERNS } from "../src/core/sanitizer.js";
+import { sanitizeSnapshot, sanitizeText, countRedactions, REDACTION_PATTERNS } from "../src/core/sanitizer.js";
 import {
   buildCausalChain,
   buildLinearIssueUrl,
@@ -300,4 +300,16 @@ test("headless popup-model, flasher, sanitizer patterns, and ReproWeb Agent deep
   flash(fakeBtn, "Copied ✓", 10);
   flash(fakeBtn, "Copied ✓", 10);
   assert.equal(fakeBtn.textContent, "Copied ✓");
+
+  // Accurate secret redaction counting + lazy screenshot canvas preview
+  assert.equal(
+    countRedactions({
+      url: "https://app.example.com/?token=abc123",
+      consoleErrors: [{ message: "Bearer sk-proj-1234567890abcdefghij alice@example.com" }],
+    }),
+    3
+  );
+  const popupSrc = fs.readFileSync(path.join(rootDir, "src/popup/popup.js"), "utf8");
+  assert.ok(popupSrc.includes("ensureAnnotatedPreview"));
+  assert.ok(popupSrc.includes("reprosnapStats"));
 });

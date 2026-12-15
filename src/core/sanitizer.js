@@ -25,6 +25,37 @@ export function sanitizeText(input) {
   return out;
 }
 
+export function countRedactions(raw) {
+  if (!raw || typeof raw !== "object") return 0;
+  let total = 0;
+  const scan = (val) => {
+    if (!val) return;
+    let text = String(val);
+    for (const p of PATTERNS) {
+      const m = text.match(p.regex);
+      if (m) {
+        total += m.length;
+        text = text.replace(p.regex, p.replacement);
+      }
+    }
+  };
+  scan(raw.url);
+  scan(raw.startUrl);
+  scan(raw.title);
+  for (const e of (raw.consoleErrors || []).slice(-30)) scan(e?.message);
+  for (const r of (raw.failedRequests || []).slice(-30)) {
+    scan(r?.url);
+    scan(r?.error);
+    scan(r?.responseBody);
+  }
+  for (const c of (raw.clickTrail || []).slice(-15)) {
+    scan(c?.selector);
+    scan(c?.label);
+    scan(c?.value);
+  }
+  return total;
+}
+
 export function sanitizeSnapshot(raw, { includeScreenshot = false } = {}) {
   const safe = raw || {};
   const width = Math.max(1, Math.trunc(Number(safe.viewport?.width) || 1280));
