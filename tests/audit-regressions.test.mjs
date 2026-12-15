@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { sanitizeSnapshot, sanitizeText } from "../src/core/sanitizer.js";
 import {
   buildCausalChain,
+  buildLinearIssueUrl,
   generateAgentMarkdown,
   generatePlaywrightSpec,
 } from "../src/core/bundle-generator.js";
@@ -244,4 +245,15 @@ test("generated Playwright .spec.ts is syntactically valid TypeScript/JS and lan
   assert.ok(landing.includes('data-i18n="compareTitle"'));
   assert.ok(landing.includes('data-i18n="cmpR5Rs"'));
   assert.ok(landing.includes("ReproSnap vs 클라우드 녹화기"));
+
+  const linearUrl = buildLinearIssueUrl(
+    {
+      url: "https://app.example.com/pay?token=secret1234567890",
+      consoleErrors: [{ ts: 1000, message: "TypeError: fail Bearer sk-proj-secret1234567890abcdef" }],
+    },
+    "Contact dev@example.com",
+  );
+  assert.ok(linearUrl.startsWith("https://linear.app/new?title="));
+  assert.ok(!linearUrl.includes("sk-proj-secret"));
+  assert.ok(!linearUrl.includes("dev@example.com"));
 });

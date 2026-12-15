@@ -196,6 +196,14 @@ export function buildGitHubIssueUrl(repoSlug, rawSnapshot, userNote = "") {
   return `https://github.com/${cleanRepo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 
+export function buildLinearIssueUrl(rawSnapshot, userNote = "") {
+  const s = sanitizeSnapshot(rawSnapshot);
+  const firstErr = s.consoleErrors[0]?.message || s.failedRequests[0]?.url || "UI / Runtime Bug";
+  const title = `[Bug] ${firstErr.slice(0, 72)}`;
+  const description = generateAgentMarkdown(s, userNote).slice(0, 3500);
+  return `https://linear.app/new?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")

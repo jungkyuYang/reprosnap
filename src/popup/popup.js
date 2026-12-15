@@ -1,5 +1,5 @@
 import { sanitizeSnapshot, sanitizeText } from "../core/sanitizer.js";
-import { generateAgentMarkdown, generatePlaywrightSpec, buildGitHubIssueUrl, generateHtmlReport } from "../core/bundle-generator.js";
+import { generateAgentMarkdown, generatePlaywrightSpec, buildGitHubIssueUrl, buildLinearIssueUrl, generateHtmlReport } from "../core/bundle-generator.js";
 
 let rawSnapshot = null;
 let annotatedDataUrl = null;
@@ -302,6 +302,21 @@ $("openGhBtn").addEventListener("click", async () => {
   } catch (err) {
     setStatus(err?.message || "Invalid repo format (use owner/repo).");
   }
+});
+
+$("openLinearBtn")?.addEventListener("click", () => {
+  if (!rawSnapshot) return;
+  const linearUrl = buildLinearIssueUrl(rawSnapshot, $("note").value);
+  chrome.tabs.create({ url: linearUrl });
+  setStatus("Opened pre-filled Linear issue draft!");
+});
+
+$("openReproWebBtn")?.addEventListener("click", async () => {
+  if (!rawSnapshot) return;
+  const report = generateAgentMarkdown(rawSnapshot, $("note").value);
+  try { await navigator.clipboard.writeText(report); } catch {}
+  chrome.tabs.create({ url: "https://reproweb-agent.vercel.app/" });
+  setStatus("Copied report & opened ReproWeb Agent (paste into Paste Bug Log tab).");
 });
 
 init();
