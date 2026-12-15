@@ -3,7 +3,7 @@
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.0-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
 [![CI](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml/badge.svg)](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml)
 [![Live Landing](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-1e293b?style=for-the-badge)](https://jungkyuyang.github.io/reprosnap/)
-[![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(16.9%20KB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
+[![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(24.5%20KiB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](./package.json)
 
 **ReproSnap** is a 100% local-first Chrome Manifest V3 extension that captures console errors, failed `fetch`/`XMLHttpRequest` payloads (`4xx`/`5xx`), and sanitized DOM click trails with **$0 AI API token cost**, exporting:
@@ -42,10 +42,10 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 ## Engineering Highlights (Verified)
 | Dimension | Measured Implementation |
 |---|---|
-| **Release & Candidate** | Chrome Web Store live **`v0.3.0`** · Local candidate **`v0.3.3`** (**16.9 KB** zip, 0 runtime npm dependencies) |
+| **Release & Candidate** | Chrome Web Store live **`v0.3.0`** · Local candidate **`v0.3.3`** (**24.5 KiB** / `< 25 KiB` zip, 0 runtime npm dependencies) |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
-| **Automated Verification** | `npm test` **28 / 28 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
+| **Automated Verification** | `npm test` **32 / 32 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
 | **Product Story & ADRs** | [Product Story & Evidence](docs/PRODUCT-STORY-AND-EVIDENCE.md) · [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) |
 
 ## Local Zero-Copy Bridge (Optional)

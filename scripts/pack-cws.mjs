@@ -32,6 +32,18 @@ function walkSrc(dir, relBase = 'src') {
 
 const files = [...RUNTIME_FILES, ...walkSrc(path.join(root, 'src'))].sort();
 
+// Verify every file referenced by manifest.json is included in the zip
+const requiredFromManifest = [
+  manifest.background?.service_worker,
+  manifest.action?.default_popup,
+  ...Object.values(manifest.icons || {}),
+  ...Object.values(manifest.action?.default_icon || {}),
+].filter(Boolean);
+const missing = requiredFromManifest.filter((rel) => !files.includes(rel));
+if (missing.length) {
+  throw new Error(`Manifest-referenced file(s) missing from CWS zip: ${missing.join(', ')}`);
+}
+
 // CRC32 table
 const crcTable = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {
@@ -105,6 +117,11 @@ eocd.writeUInt32LE(centralSize, 12);
 eocd.writeUInt32LE(offset, 16);
 eocd.writeUInt16LE(0, 20);
 
-fs.writeFileSync(outZip, Buffer.concat([...localChunks, ...centralChunks, eocd]));
-console.log(`Packed ${files.length} files into ${path.relative(root, outZip)} (${fs.statSync(outZip).size} bytes)`);
+const MAX_ZIP_BYTES = 25 * 1024; // 25 KiB hard budget
+const zipBuf = Buffer.concat([...localChunks, ...centralChunks, eocd]);
+fs.writeFileSync(outZip, zipBuf);
+if (zipBuf.length > MAX_ZIP_BYTES) {
+  throw new Error(`CWS zip exceeded ${MAX_ZIP_BYTES} byte budget (${zipBuf.length} bytes)`);
+}
+console.log(`Packed ${files.length} files into ${path.relative(root, outZip)} (${zipBuf.length} bytes)`);
 for (const f of files) console.log(`  - ${f}`);

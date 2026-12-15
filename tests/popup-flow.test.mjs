@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {generateAgentMarkdown} from "../src/core/bundle-generator.js";
+
+const rootDir = path.resolve(import.meta.dirname, "..");
+const popupHtml = fs.readFileSync(path.join(rootDir, "src/popup/popup.html"), "utf8");
+const realPopupIds = new Set([...popupHtml.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
 
 test("popup offers the next action for empty, recorded, restricted and failed captures", async (t) => {
   const scenarios = [
@@ -12,8 +18,9 @@ test("popup offers the next action for empty, recorded, restricted and failed ca
   for (const [response,label] of scenarios) await t.test(label, async () => {
     const nodes = new Map();
     function getElementById(id) {
+      assert.ok(realPopupIds.has(id), `popup.js queried #${id} which does not exist in src/popup/popup.html`);
       if (!nodes.has(id)) nodes.set(id,{
-        value:"",hidden:true,addEventListener(event,listener){this[event]=listener;},
+        value:"",hidden:true,dataset:{},addEventListener(event,listener){this[event]=listener;},
         before(){},after(){},focus(){},select(){this.selected=true;}
       });
       return nodes.get(id);
@@ -53,4 +60,12 @@ test("popup offers the next action for empty, recorded, restricted and failed ca
       delete globalThis.chrome;
     }
   });
+});
+
+test("landing/ and docs/ published pages stay byte-for-byte synchronized without drift", () => {
+  for (const name of ["index.html", "privacy.html"]) {
+    const landing = fs.readFileSync(path.join(rootDir, "landing", name), "utf8").replace(/\r\n/g, "\n");
+    const docs = fs.readFileSync(path.join(rootDir, "docs", name), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(landing, docs, `landing/${name} and docs/${name} have drifted`);
+  }
 });
