@@ -14,6 +14,8 @@ const PATTERNS = [
   { name: "email", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: "[REDACTED_EMAIL]" }
 ];
 
+export const REDACTION_PATTERNS = Object.freeze(PATTERNS.map((p) => Object.freeze({ ...p })));
+
 export function sanitizeText(input) {
   if (input == null) return "";
   let out = String(input);

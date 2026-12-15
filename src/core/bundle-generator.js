@@ -181,6 +181,14 @@ ${stepsCode}${settleNetworkLine}
 `;
 }
 
+function buildIssueDraft(rawSnapshot, userNote = "") {
+  const s = sanitizeSnapshot(rawSnapshot);
+  const firstErr = s.consoleErrors[0]?.message || s.failedRequests[0]?.url || "UI / Runtime Bug";
+  const title = `[Bug] ${firstErr.slice(0, 72)}`;
+  const body = generateAgentMarkdown(s, userNote).slice(0, 3500);
+  return { title, body };
+}
+
 export function buildGitHubIssueUrl(repoSlug, rawSnapshot, userNote = "") {
   const cleanRepo = String(repoSlug || "")
     .trim()
@@ -189,19 +197,37 @@ export function buildGitHubIssueUrl(repoSlug, rawSnapshot, userNote = "") {
   if (!REPO_SLUG_RE.test(cleanRepo)) {
     throw new Error("Invalid GitHub repository slug. Expected format: owner/repo");
   }
-  const s = sanitizeSnapshot(rawSnapshot);
-  const firstErr = s.consoleErrors[0]?.message || s.failedRequests[0]?.url || "UI / Runtime Bug";
-  const title = `[Bug] ${firstErr.slice(0, 72)}`;
-  const body = generateAgentMarkdown(s, userNote).slice(0, 3500);
+  const { title, body } = buildIssueDraft(rawSnapshot, userNote);
   return `https://github.com/${cleanRepo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 
 export function buildLinearIssueUrl(rawSnapshot, userNote = "") {
-  const s = sanitizeSnapshot(rawSnapshot);
-  const firstErr = s.consoleErrors[0]?.message || s.failedRequests[0]?.url || "UI / Runtime Bug";
-  const title = `[Bug] ${firstErr.slice(0, 72)}`;
-  const description = generateAgentMarkdown(s, userNote).slice(0, 3500);
-  return `https://linear.app/new?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
+  const { title, body } = buildIssueDraft(rawSnapshot, userNote);
+  return `https://linear.app/new?title=${encodeURIComponent(title)}&description=${encodeURIComponent(body)}`;
+}
+
+export function buildReproWebAgentUrl({ tab = "log", source = "reprosnap" } = {}) {
+  const url = new URL("https://reproweb-agent.vercel.app/");
+  url.searchParams.set("tab", tab);
+  url.searchParams.set("source", source);
+  return url.href;
+}
+
+export function generateJsonBundle(rawSnapshot, { includeScreenshot = false, userNote = "" } = {}) {
+  const payload = sanitizeSnapshot(rawSnapshot, { includeScreenshot });
+  const note = sanitizeText(userNote).trim();
+  if (note) payload.userNote = note;
+  return JSON.stringify(payload, null, 2);
+}
+
+export function buildFeedbackIssueUrl(baseUrl, version) {
+  const draft = new URL(baseUrl);
+  draft.searchParams.set("title", "[Product feedback] ");
+  draft.searchParams.set(
+    "body",
+    "What were you trying to do with ReproSnap?\n\nWhat worked well or got in the way?\n\nReproSnap " + version
+  );
+  return draft.href;
 }
 
 function escapeHtml(str) {

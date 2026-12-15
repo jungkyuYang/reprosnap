@@ -10,14 +10,20 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { sanitizeSnapshot } from "../src/core/sanitizer.js";
 import { generateAgentMarkdown, generatePlaywrightSpec } from "../src/core/bundle-generator.js";
 
 function writeFileAtomic(filePath, content) {
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, content, "utf8");
-  fs.renameSync(tmpPath, filePath);
+  const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, content, "utf8");
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    try { fs.unlinkSync(tmpPath); } catch {}
+    throw err;
+  }
 }
 
 const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MiB

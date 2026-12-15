@@ -33,11 +33,16 @@ export function installMainWorldHook() {
     try { return JSON.stringify(arg); } catch { return String(arg); }
   }
 
+  function escapeCss(val) {
+    const str = String(val ?? "");
+    return typeof CSS !== "undefined" && CSS.escape ? CSS.escape(str) : str.replace(/[^A-Za-z0-9_-]/g, "\\$&");
+  }
+
   function buildLocatorAndSelector(el) {
     if (!el || el.nodeType !== 1) return { selector: "", locator: null };
     const testId = el.getAttribute("data-testid") || el.getAttribute("data-test");
     if (testId) {
-      const escapedTestId = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(testId) : testId.replace(/["\\]/g, "\\$&");
+      const escapedTestId = escapeCss(testId);
       return { selector: `[data-testid="${escapedTestId}"]`, locator: { kind: "testid", value: testId } };
     }
     const tag = el.tagName.toLowerCase();
@@ -47,14 +52,14 @@ export function installMainWorldHook() {
     const text = isSensitiveEl ? "" : (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 50);
 
     if (role && (aria || text)) {
-      return { selector: `${tag}${el.id ? "#" + CSS.escape(el.id) : ""}`, locator: { kind: "role", role, value: aria || text } };
+      return { selector: `${tag}${el.id ? "#" + escapeCss(el.id) : ""}`, locator: { kind: "role", role, value: aria || text } };
     }
     if (el.getAttribute("placeholder")) {
       return { selector: `${tag}[placeholder]`, locator: { kind: "placeholder", value: el.getAttribute("placeholder") } };
     }
-    if (el.id) return { selector: `#${CSS.escape(el.id)}`, locator: { kind: "css", value: `#${CSS.escape(el.id)}` } };
+    if (el.id) return { selector: `#${escapeCss(el.id)}`, locator: { kind: "css", value: `#${escapeCss(el.id)}` } };
     const cls = typeof el.className === "string"
-      ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((c) => `.${CSS.escape(c)}`).join("")
+      ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((c) => `.${escapeCss(c)}`).join("")
       : "";
     return { selector: `${tag}${cls}`, locator: { kind: "css", value: `${tag}${cls}` } };
   }

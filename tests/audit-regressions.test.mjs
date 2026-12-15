@@ -5,13 +5,17 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
-import { sanitizeSnapshot, sanitizeText } from "../src/core/sanitizer.js";
+import { sanitizeSnapshot, sanitizeText, REDACTION_PATTERNS } from "../src/core/sanitizer.js";
 import {
   buildCausalChain,
   buildLinearIssueUrl,
+  buildReproWebAgentUrl,
   generateAgentMarkdown,
+  generateJsonBundle,
   generatePlaywrightSpec,
 } from "../src/core/bundle-generator.js";
+import { deriveCaptureViewModel, computeClickAnnotations } from "../src/popup/popup-model.js";
+import { createButtonFlasher } from "../src/popup/popup-helpers.js";
 import { installMainWorldHook } from "../src/injected/main-world-hook.js";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -256,4 +260,44 @@ test("generated Playwright .spec.ts is syntactically valid TypeScript/JS and lan
   assert.ok(linearUrl.startsWith("https://linear.app/new?title="));
   assert.ok(!linearUrl.includes("sk-proj-secret"));
   assert.ok(!linearUrl.includes("dev@example.com"));
+});
+
+test("headless popup-model, flasher, sanitizer patterns, and ReproWeb Agent deep-link stay decoupled and safe", () => {
+  assert.ok(REDACTION_PATTERNS.length >= 8);
+  assert.equal(
+    buildReproWebAgentUrl(),
+    "https://reproweb-agent.vercel.app/?tab=log&source=reprosnap"
+  );
+
+  const json = JSON.parse(
+    generateJsonBundle(
+      { url: "https://app.example.com", consoleErrors: [{ message: "Bearer sk-proj-secret1234567890" }] },
+      { userNote: "alice@example.com" }
+    )
+  );
+  assert.equal(json.userNote, "[REDACTED_EMAIL]");
+  assert.ok(!JSON.stringify(json).includes("sk-proj-secret"));
+
+  const readyVm = deriveCaptureViewModel({
+    ok: true,
+    recordingAvailable: true,
+    tabId: 7,
+    documentId: "doc-1",
+    snapshot: { title: "Checkout", clickTrail: [{ action: "click", x: 100, y: 200 }], consoleErrors: [{ message: "boom" }] },
+  });
+  assert.equal(readyVm.state, "ready");
+  assert.equal(readyVm.chips.length, 2);
+  assert.deepEqual(readyVm.recordingTarget, { documentId: "doc-1", tabId: 7 });
+
+  const dots = computeClickAnnotations({ viewport: { width: 1000, height: 500 }, clickTrail: [{ x: 100, y: 50 }] }, 2000, 1000);
+  assert.equal(dots.length, 1);
+  assert.equal(dots[0].cx, 200);
+  assert.equal(dots[0].cy, 100);
+
+  // Rapid double-flash preserves original base label instead of corrupting it to "Copied ✓"
+  const flash = createButtonFlasher();
+  const fakeBtn = { textContent: "Copy bug report", setAttribute() {}, removeAttribute() {} };
+  flash(fakeBtn, "Copied ✓", 10);
+  flash(fakeBtn, "Copied ✓", 10);
+  assert.equal(fakeBtn.textContent, "Copied ✓");
 });
