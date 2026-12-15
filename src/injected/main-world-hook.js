@@ -27,6 +27,21 @@ export function installMainWorldHook() {
     if (arr.length > max) arr.shift();
   }
 
+  // 0. Retroactive Rewind (0 extra permissions): pull prior 4xx/5xx fetch/XHR entries from PerformanceResourceTiming
+  try {
+    const perfEntries = typeof performance?.getEntriesByType === "function" ? performance.getEntriesByType("resource") : [];
+    const baseTs = performance.timeOrigin || Date.now() - performance.now();
+    for (const r of perfEntries) {
+      if ((r.initiatorType === "fetch" || r.initiatorType === "xmlhttprequest") && r.responseStatus >= 400) {
+        const ts = Math.round(baseTs + (r.startTime || 0));
+        pushCapped(state.failedRequests, {
+          at: new Date(ts).toISOString(), ts, transport: "rewind", method: "REQ", url: String(r.name || ""),
+          status: r.responseStatus, durationMs: Math.round(r.duration || 0), error: "Prior failed request (Rewind)", responseBody: ""
+        }, MAX);
+      }
+    }
+  } catch {}
+
   function safeSerialize(arg) {
     if (arg instanceof Error) return arg.stack || arg.message;
     if (typeof arg === "string") return arg;

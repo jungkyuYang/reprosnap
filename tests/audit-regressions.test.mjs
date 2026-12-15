@@ -327,3 +327,41 @@ test("headless popup-model, flasher, sanitizer patterns, and ReproWeb Agent deep
   assert.ok(stats.redacted >= 3, `expected >= 3 redaction tags, got ${stats.redacted}`);
   assert.deepEqual(estimateBundleStats(""), { tokens: 0, redacted: 0 });
 });
+
+test("installMainWorldHook retroactively rewinds prior 4xx/5xx fetch/XHR PerformanceResourceTiming entries", () => {
+  const sandbox = {
+    window: null,
+    document: { title: "Rewind Page", addEventListener() {} },
+    location: { href: "https://app.example.com/checkout" },
+    navigator: { userAgent: "TestAgent" },
+    console: { error() {} },
+    performance: {
+      now: () => 500,
+      timeOrigin: 1700000000000,
+      getEntriesByType: (type) =>
+        type === "resource"
+          ? [
+              { initiatorType: "fetch", name: "https://app.example.com/api/ok", responseStatus: 200, startTime: 100, duration: 40 },
+              { initiatorType: "fetch", name: "https://app.example.com/api/pay?token=secret123", responseStatus: 500, startTime: 250, duration: 310 },
+              { initiatorType: "xmlhttprequest", name: "https://app.example.com/api/cart", responseStatus: 404, startTime: 300, duration: 90 },
+              { initiatorType: "img", name: "https://app.example.com/404.png", responseStatus: 404, startTime: 310, duration: 20 },
+            ]
+          : [],
+    },
+    XMLHttpRequest: { prototype: { open() {}, send() {} } },
+    URL,
+  };
+  sandbox.window = sandbox;
+  sandbox.window.addEventListener = () => {};
+  sandbox.window.fetch = async () => ({ status: 200, ok: true });
+  vm.runInNewContext(`(${installMainWorldHook.toString()})()`, sandbox);
+  const collected = sandbox.window.__REPROSNAP_COLLECT__();
+  assert.equal(collected.failedRequests.length, 2);
+  assert.equal(collected.failedRequests[0].transport, "rewind");
+  assert.equal(collected.failedRequests[0].status, 500);
+  assert.equal(collected.failedRequests[1].status, 404);
+  const sanitized = sanitizeSnapshot(collected);
+  assert.ok(!sanitized.failedRequests[0].url.includes("secret123"));
+  assert.equal(sandbox.window.__REPROSNAP_NEW_REPORT__(), true);
+  assert.equal(sandbox.window.__REPROSNAP_COLLECT__().failedRequests.length, 0);
+});
