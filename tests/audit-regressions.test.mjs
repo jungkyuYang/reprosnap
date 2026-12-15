@@ -219,4 +219,29 @@ test("popup hides sr-summary visually, persists draftNote in session storage, gu
   assert.ok(js.includes("chrome.storage?.session"));
   assert.ok(js.includes("captureTimer"));
   assert.ok(js.includes("copy the selected Playwright spec"));
+  assert.ok(js.includes("pwDownloadBtn"));
+});
+
+test("generated Playwright .spec.ts is syntactically valid TypeScript/JS and landing comparison table is fully i18n-tagged", async () => {
+  const spec = generatePlaywrightSpec({
+    startUrl: "https://shop.example.com/cart",
+    url: "https://shop.example.com/checkout",
+    clickTrail: [
+      { ts: 1000, action: "select", selector: '[data-testid="plan"]', value: "pro", label: "Plan" },
+      { ts: 1100, action: "check", selector: '[data-testid="agree"]', label: "Agree" },
+      { ts: 1200, action: "click", selector: '[data-testid="pay"]', label: "Pay" },
+    ],
+    failedRequests: [{ ts: 1300, method: "POST", url: "/api/pay", status: 500 }],
+    consoleErrors: [{ ts: 1350, message: "TypeError: boom" }],
+  });
+  // Strip import line & TypeScript type annotations to verify syntactic validity via JS parser
+  const stripped = spec
+    .replace(/^import\s+.*$/m, "")
+    .replace(/:\s*string\[\]/g, "");
+  assert.doesNotThrow(() => new Function("test", "expect", stripped));
+
+  const landing = fs.readFileSync(path.join(rootDir, "landing/index.html"), "utf8");
+  assert.ok(landing.includes('data-i18n="compareTitle"'));
+  assert.ok(landing.includes('data-i18n="cmpR5Rs"'));
+  assert.ok(landing.includes("ReproSnap vs 클라우드 녹화기"));
 });

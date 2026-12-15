@@ -243,48 +243,48 @@
       </section>
 
       <section id="compare" aria-labelledby="compareTitle" style="margin-bottom:44px;">
-        <h2 id="compareTitle" class="section-title">ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools</h2>
-        <p class="section-sub">Built for teams and solo developers who cannot upload internal staging data or session tokens to third-party cloud bug portals.</p>
+        <h2 id="compareTitle" class="section-title" data-i18n="compareTitle">ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools</h2>
+        <p class="section-sub" data-i18n="compareSub">Built for teams and solo developers who cannot upload internal staging data or session tokens to third-party cloud bug portals.</p>
         <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);">
           <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:left;">
             <thead>
               <tr style="border-bottom:1px solid var(--border-strong);background:var(--card-alt);">
-                <th style="padding:12px 14px;">Capability</th>
-                <th style="padding:12px 14px;color:var(--accent2);">ReproSnap (Local-First)</th>
-                <th style="padding:12px 14px;">Cloud Recorders (e.g. Jam.dev)</th>
-                <th style="padding:12px 14px;">Manual F12 DevTools + HAR</th>
+                <th style="padding:12px 14px;" data-i18n="cmpColCap">Capability</th>
+                <th style="padding:12px 14px;color:var(--accent2);" data-i18n="cmpColRs">ReproSnap (Local-First)</th>
+                <th style="padding:12px 14px;" data-i18n="cmpColCloud">Cloud Recorders (e.g. Jam.dev)</th>
+                <th style="padding:12px 14px;" data-i18n="cmpColManual">Manual F12 DevTools + HAR</th>
               </tr>
             </thead>
             <tbody>
               <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;">Data Residency</td>
-                <td style="padding:11px 14px;">100% Local in Chrome (Zero cloud upload)</td>
-                <td style="padding:11px 14px;color:var(--muted);">Uploaded to vendor cloud links</td>
-                <td style="padding:11px 14px;color:var(--muted);">Local, manual file handling</td>
+                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR1Cap">Data Residency</td>
+                <td style="padding:11px 14px;" data-i18n="cmpR1Rs">100% Local in Chrome (Zero cloud upload)</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR1Cloud">Uploaded to vendor cloud links</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR1Manual">Local, manual file handling</td>
               </tr>
               <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;">Secret Redaction</td>
-                <td style="padding:11px 14px;">Automatic local masking (JWT, Bearer, AWS/GitHub keys, emails)</td>
-                <td style="padding:11px 14px;color:var(--muted);">Varies by plan / cloud settings</td>
-                <td style="padding:11px 14px;color:var(--muted);">None (HAR files leak raw tokens)</td>
+                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR2Cap">Secret Redaction</td>
+                <td style="padding:11px 14px;" data-i18n="cmpR2Rs">Automatic local masking (JWT, Bearer, AWS/GitHub/OpenAI/Anthropic keys, emails)</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR2Cloud">Varies by plan / cloud settings</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR2Manual">None (HAR files leak raw tokens)</td>
               </tr>
               <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;">AI Coding Agent Export</td>
-                <td style="padding:11px 14px;">1-click Cursor / Claude Code Markdown + local repo bridge</td>
-                <td style="padding:11px 14px;color:var(--muted);">Cloud AI summary / ticket link</td>
-                <td style="padding:11px 14px;color:var(--muted);">Manual copy-paste of logs</td>
+                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR3Cap">AI Coding Agent Export</td>
+                <td style="padding:11px 14px;" data-i18n="cmpR3Rs">1-click Cursor / Claude Code Markdown + local repo bridge</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR3Cloud">Cloud AI summary / ticket link</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR3Manual">Manual copy-paste of logs</td>
               </tr>
               <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;">Executable Playwright Spec</td>
-                <td style="padding:11px 14px;">Deterministic semantic <code>.spec.ts</code> ($0 AI tokens)</td>
-                <td style="padding:11px 14px;color:var(--muted);">Not default / paid AI add-on</td>
-                <td style="padding:11px 14px;color:var(--muted);">Manual test authoring</td>
+                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR4Cap">Executable Playwright Spec</td>
+                <td style="padding:11px 14px;" data-i18n="cmpR4Rs">Deterministic semantic .spec.ts ($0 AI tokens)</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR4Cloud">Not default / paid AI add-on</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR4Manual">Manual test authoring</td>
               </tr>
               <tr>
-                <td style="padding:11px 14px;font-weight:600;">Permissions &amp; Cost</td>
-                <td style="padding:11px 14px;"><code>activeTab</code> only (no <code>&lt;all_urls&gt;</code>) · Free MIT</td>
-                <td style="padding:11px 14px;color:var(--muted);">Broad host access · Freemium/seat SaaS</td>
-                <td style="padding:11px 14px;color:var(--muted);">Built-in · High reporter friction</td>
+                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR5Cap">Permissions &amp; Cost</td>
+                <td style="padding:11px 14px;" data-i18n="cmpR5Rs">activeTab only (no &lt;all_urls&gt;) · Free MIT</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR5Cloud">Broad host access · Freemium/seat SaaS</td>
+                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR5Manual">Built-in · High reporter friction</td>
               </tr>
             </tbody>
           </table>
@@ -377,6 +377,32 @@
         f2Desc: "Strips Bearer/Basic auth, JWTs, AWS/GitHub/OpenAI keys, OAuth hash tokens, and emails locally on your machine with zero network telemetry.",
         f3Title: "Deterministic Causal Chain",
         f3Desc: "Correlates Click → Failed XHR/Fetch (1KB response snippet) → Console Error inside a 2.5s ring buffer at $0 AI token cost.",
+        compareTitle: "ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools",
+        compareSub: "Built for teams and solo developers who cannot upload internal staging data or session tokens to third-party cloud bug portals.",
+        cmpColCap: "Capability",
+        cmpColRs: "ReproSnap (Local-First)",
+        cmpColCloud: "Cloud Recorders (e.g. Jam.dev)",
+        cmpColManual: "Manual F12 DevTools + HAR",
+        cmpR1Cap: "Data Residency",
+        cmpR1Rs: "100% Local in Chrome (Zero cloud upload)",
+        cmpR1Cloud: "Uploaded to vendor cloud links",
+        cmpR1Manual: "Local, manual file handling",
+        cmpR2Cap: "Secret Redaction",
+        cmpR2Rs: "Automatic local masking (JWT, Bearer, AWS/GitHub/OpenAI/Anthropic keys, emails)",
+        cmpR2Cloud: "Varies by plan / cloud settings",
+        cmpR2Manual: "None (HAR files leak raw tokens)",
+        cmpR3Cap: "AI Coding Agent Export",
+        cmpR3Rs: "1-click Cursor / Claude Code Markdown + local repo bridge",
+        cmpR3Cloud: "Cloud AI summary / ticket link",
+        cmpR3Manual: "Manual copy-paste of logs",
+        cmpR4Cap: "Executable Playwright Spec",
+        cmpR4Rs: "Deterministic semantic .spec.ts ($0 AI tokens)",
+        cmpR4Cloud: "Not default / paid AI add-on",
+        cmpR4Manual: "Manual test authoring",
+        cmpR5Cap: "Permissions & Cost",
+        cmpR5Rs: "activeTab only (no <all_urls>) · Free MIT",
+        cmpR5Cloud: "Broad host access · Freemium/seat SaaS",
+        cmpR5Manual: "Built-in · High reporter friction",
         pricingTitle: "Simple, Honest Developer Pricing",
         pricingSub: "Everything you need for local debugging is free forever and MIT open source.",
         freeName: "Free · Local Unlimited (MIT)",
@@ -432,6 +458,32 @@
         f2Desc: "Bearer/Basic 인증, JWT, AWS·GitHub·OpenAI 키, OAuth 해시 토큰, 이메일을 외부 전송 없이 브라우저 내부에서 즉시 가립니다.",
         f3Title: "2.5초 인과 링 버퍼 (토큰 $0)",
         f3Desc: "클릭 → 실패한 XHR/Fetch(1KB 응답) → 콘솔 에러를 결정적으로 연결해 LLM 토큰 비용 없이 실행 가능한 테스트 코드를 만듭니다.",
+        compareTitle: "ReproSnap vs 클라우드 녹화기(Jam.dev) vs 수동 개발자도구",
+        compareSub: "사내 스테이징 데이터나 세션 토큰을 외부 클라우드 버그 포털에 올릴 수 없는 팀과 1인 개발자를 위해 설계했습니다.",
+        cmpColCap: "비교 항목",
+        cmpColRs: "ReproSnap (로컬 퍼스트)",
+        cmpColCloud: "클라우드 녹화기 (예: Jam.dev)",
+        cmpColManual: "수동 F12 개발자도구 + HAR",
+        cmpR1Cap: "데이터 저장 위치",
+        cmpR1Rs: "Chrome 100% 로컬 처리 (클라우드 업로드 0)",
+        cmpR1Cloud: "외부 벤더 클라우드 링크에 업로드",
+        cmpR1Manual: "로컬이지만 파일 수동 전달 필요",
+        cmpR2Cap: "민감정보 마스킹",
+        cmpR2Rs: "로컬 자동 마스킹 (JWT·Bearer·AWS/GitHub/OpenAI/Anthropic 키·이메일)",
+        cmpR2Cloud: "요금제·클라우드 설정에 따라 상이",
+        cmpR2Manual: "미지원 (HAR 파일에 원문 토큰 노출)",
+        cmpR3Cap: "AI 코딩 에이전트 연동",
+        cmpR3Rs: "Cursor·Claude Code 마크다운 1클릭 + 로컬 브릿지",
+        cmpR3Cloud: "클라우드 AI 요약 / 티켓 링크",
+        cmpR3Manual: "로그 수동 복사·붙여넣기",
+        cmpR4Cap: "실행 가능한 Playwright 코드",
+        cmpR4Rs: "결정론적 시맨틱 .spec.ts 생성 (AI 토큰 $0)",
+        cmpR4Cloud: "기본 미제공 / 유료 AI 애드온",
+        cmpR4Manual: "개발자가 직접 테스트 작성",
+        cmpR5Cap: "권한 및 비용",
+        cmpR5Rs: "activeTab 최소 권한(<all_urls> 없음) · MIT 무료",
+        cmpR5Cloud: "광범위 호스트 권한 · 좌석당 구독 SaaS",
+        cmpR5Manual: "기본 내장 · 제보 피로도 높음",
         pricingTitle: "단순하고 투명한 가격 정책",
         pricingSub: "로컬 디버깅의 모든 핵심 기능은 MIT 오픈소스로 평생 무료입니다.",
         freeName: "Free · 로컬 무제한 (MIT)",

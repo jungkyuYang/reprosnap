@@ -285,6 +285,13 @@ $("downloadBtn").addEventListener("click", () => {
   setStatus(includeScreenshot ? "Downloaded JSON (with unredacted screenshot)." : "Downloaded sanitized JSON bundle.");
 });
 
+$("pwDownloadBtn")?.addEventListener("click", () => {
+  if (!rawSnapshot) return;
+  const spec = generatePlaywrightSpec(rawSnapshot);
+  downloadBlob(spec, "text/typescript;charset=utf-8", `reprosnap-${Date.now()}.spec.ts`);
+  setStatus("Downloaded Playwright .spec.ts repro file!");
+});
+
 $("openGhBtn").addEventListener("click", async () => {
   if (!rawSnapshot) return;
   const repo = $("ghRepo").value.trim();
