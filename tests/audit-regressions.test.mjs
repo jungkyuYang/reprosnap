@@ -209,3 +209,14 @@ test("reprosnap-bridge uses cross-platform pathToFileURL entrypoint check", () =
   assert.ok(src.includes("pathToFileURL(path.resolve(process.argv[1])).href"));
   assert.ok(src.includes("writeFileAtomic"));
 });
+
+test("popup hides sr-summary visually, persists draftNote in session storage, guards capture timeout, and provides Playwright manual copy fallback", () => {
+  const css = fs.readFileSync(path.join(rootDir, "src/popup/popup.css"), "utf8");
+  assert.match(css, /\.sr-summary\s*\{[^}]*clip-path:\s*inset\(50%\)/);
+
+  const js = fs.readFileSync(path.join(rootDir, "src/popup/popup.js"), "utf8");
+  assert.ok(js.includes("draftNote"));
+  assert.ok(js.includes("chrome.storage?.session"));
+  assert.ok(js.includes("captureTimer"));
+  assert.ok(js.includes("copy the selected Playwright spec"));
+});

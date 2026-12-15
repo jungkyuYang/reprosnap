@@ -107,8 +107,24 @@ async function init() {
     const saved = await chrome.storage.local.get(["ghRepo"]);
     if (saved.ghRepo) $("ghRepo").value = saved.ghRepo;
   } catch {}
+  try {
+    const draftSaved = await chrome.storage?.session?.get?.(["draftNote"]);
+    if (draftSaved?.draftNote && !$("note").value) $("note").value = draftSaved.draftNote;
+  } catch {}
+
+  let captureSettled = false;
+  const captureTimer = setTimeout(() => {
+    if (captureSettled) return;
+    captureSettled = true;
+    setPopupState("error", "Timed out");
+    showAction("Tab didn’t respond in time", "The page may be frozen or restricted. Switch tabs or try again.", "Try again", () => location.reload());
+  }, 6000);
+  captureTimer.unref?.();
 
   chrome.runtime.sendMessage({ type: "REPROSNAP_CAPTURE_TAB" }, (res) => {
+    if (captureSettled) return;
+    captureSettled = true;
+    clearTimeout(captureTimer);
     if (chrome.runtime.lastError || !res?.ok || !res.snapshot) {
       setPopupState("error", "Capture error");
       showAction("Couldn’t read this tab", "Switch to the web page you want to report, then try again.", "Try again", () => location.reload());
@@ -202,6 +218,7 @@ async function copyReport() {
   }
 }
 $("note").addEventListener("input", () => {
+  try { void chrome.storage?.session?.set?.({ draftNote: $("note").value }); } catch {}
   if (!$("manualCopy").hidden) $("reportText").value = generateAgentMarkdown(rawSnapshot, $("note").value);
   if (primaryAction === copyReport) $("primaryBtn").textContent = $("counts").hidden ? "Copy page details" : "Copy bug report";
   if (recordingTarget) {
@@ -216,6 +233,7 @@ $("newReportBtn").addEventListener("click", async () => {
   try {
     const reply = await chrome.runtime.sendMessage({type:"REPROSNAP_NEW_REPORT", ...recordingTarget});
     if (!reply?.ok) throw Error();
+    try { await chrome.storage?.session?.remove?.("draftNote"); } catch {}
     window.close();
   } catch {
     setStatus("Couldn’t start a new report. Your current report is still here. Reopen ReproSnap on the page to try again.");
@@ -227,12 +245,22 @@ $("incShot").addEventListener("change", () => { $("previewWrap").hidden = !$("in
 
 $("copyPwBtn").addEventListener("click", async () => {
   if (!rawSnapshot) return;
+  const spec = generatePlaywrightSpec(rawSnapshot);
   try {
-    await navigator.clipboard.writeText(generatePlaywrightSpec(rawSnapshot));
+    await navigator.clipboard.writeText(spec);
+    $("manualCopy").hidden = true;
     flashButton($("copyPwBtn"), "Copied ✓");
     setStatus("Copied Playwright .spec.ts repro!");
-  } catch (err) {
-    setStatus(`Clipboard failed: ${err?.message || "permission denied"}`);
+    if (recordingTarget) {
+      $("newReportBtn").textContent = "Start next report";
+      $("status").after($("newReportBtn"));
+    }
+  } catch {
+    $("manualCopy").hidden = false;
+    $("reportText").value = spec;
+    setStatus("Press Ctrl+C (⌘C on Mac) to copy the selected Playwright spec.");
+    $("reportText").focus();
+    $("reportText").select();
   }
 });
 

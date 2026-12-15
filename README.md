@@ -45,7 +45,7 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 | **Release & Candidate** | Chrome Web Store live **`v0.3.0`** · Local candidate **`v0.3.3`** (**16.9 KB** zip, 0 runtime npm dependencies) |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
-| **Automated Verification** | `npm test` **23 / 23 PASS** (`node:test`) · Benchmark **p50 0.028ms / p95 0.120ms** (`0` secret leaks) · GitHub Actions CI |
+| **Automated Verification** | `npm test` **28 / 28 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
 | **Product Story & ADRs** | [Product Story & Evidence](docs/PRODUCT-STORY-AND-EVIDENCE.md) · [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) |
 
 ## Local Zero-Copy Bridge (Optional)
@@ -56,6 +56,6 @@ node bin/reprosnap-bridge.mjs
 
 ## Run Automated Tests & Package for CWS
 ```bash
-npm test      # 23 tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, Pages sync
+npm test      # 28+ tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, Pages sync
 npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.3.zip
 ```
