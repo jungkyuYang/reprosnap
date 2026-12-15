@@ -16,6 +16,8 @@ jobs:
           node-version: "22"
       - name: Run automated tests
         run: npm test
+      - name: Verify GitHub Pages single-source sync
+        run: npm run check:pages
       - name: Build Chrome Web Store package
         run: npm run pack
       - name: Verify CWS zip artifact exists

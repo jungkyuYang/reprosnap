@@ -1,0 +1,30 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const checkOnly = process.argv.includes('--check');
+const PAGES = ['index.html', 'privacy.html'];
+
+let drifted = [];
+for (const file of PAGES) {
+  const srcPath = path.join(root, 'landing', file);
+  const dstPath = path.join(root, 'docs', file);
+  const src = fs.readFileSync(srcPath, 'utf8');
+  const dst = fs.existsSync(dstPath) ? fs.readFileSync(dstPath, 'utf8') : null;
+  if (dst === null || src.replace(/\r\n/g, '\n') !== dst.replace(/\r\n/g, '\n')) {
+    if (checkOnly) {
+      drifted.push(file);
+    } else {
+      fs.writeFileSync(dstPath, src, 'utf8');
+      console.log(`Synced landing/${file} -> docs/${file}`);
+    }
+  }
+}
+
+if (checkOnly) {
+  if (drifted.length) {
+    console.error(`docs/ out of sync with landing/: ${drifted.join(', ')} — run "npm run build:pages"`);
+    process.exit(1);
+  }
+  console.log(`All ${PAGES.length} GitHub Pages files in docs/ match landing/ source.`);
+}
