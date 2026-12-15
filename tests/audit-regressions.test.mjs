@@ -250,6 +250,7 @@ test("generated Playwright .spec.ts is syntactically valid TypeScript/JS and lan
   assert.ok(landing.includes('data-i18n="compareTitle"'));
   assert.ok(landing.includes('data-i18n="cmpR5Rs"'));
   assert.ok(landing.includes("ReproSnap vs 클라우드 녹화기"));
+  assert.ok(landing.includes('id="simStatsPill"'));
 
   const linearUrl = buildLinearIssueUrl(
     {
