@@ -770,7 +770,13 @@
         await navigator.clipboard.writeText(out);
         btn.textContent = I18N[lang].copiedBtn;
         btn.setAttribute("data-copied", "true");
-        showLandingToast(lang === "ko" ? "마스킹된 결과를 클립보드에 복사했습니다 ✓" : "Copied redacted output to clipboard ✓");
+        const tokens = Math.max(1, Math.ceil(out.length / 4));
+        const redacted = (out.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
+        showLandingToast(
+          lang === "ko"
+            ? `복사 완료 (~${tokens} 토큰 · ${redacted}건 마스킹 · 원본 DOM ~70K 대비 경량) ✓`
+            : `Copied (~${tokens} tokens · ${redacted} redacted vs ~70K raw DOM) ✓`
+        );
         setTimeout(() => {
           btn.textContent = I18N[lang].copyBtn;
           btn.removeAttribute("data-copied");

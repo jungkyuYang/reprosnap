@@ -10,6 +10,7 @@ import {
   buildCausalChain,
   buildLinearIssueUrl,
   buildReproWebAgentUrl,
+  estimateBundleStats,
   generateAgentMarkdown,
   generateJsonBundle,
   generatePlaywrightSpec,
@@ -312,4 +313,16 @@ test("headless popup-model, flasher, sanitizer patterns, and ReproWeb Agent deep
   const popupSrc = fs.readFileSync(path.join(rootDir, "src/popup/popup.js"), "utf8");
   assert.ok(popupSrc.includes("ensureAnnotatedPreview"));
   assert.ok(popupSrc.includes("reprosnapStats"));
+  assert.ok(popupSrc.includes("estimateBundleStats"));
+
+  // Token-budget & redaction savings estimate for AI agent paste
+  const sampleMd = generateAgentMarkdown({
+    url: "https://app.example.com/checkout?token=secret1234567890",
+    consoleErrors: [{ message: "Bearer sk-proj-1234567890abcdefghij alice@example.com" }],
+    failedRequests: [{ method: "POST", url: "https://app.example.com/api/pay", status: 500, durationMs: 320 }],
+  });
+  const stats = estimateBundleStats(sampleMd);
+  assert.ok(stats.tokens > 20 && stats.tokens < 5000);
+  assert.ok(stats.redacted >= 3, `expected >= 3 redaction tags, got ${stats.redacted}`);
+  assert.deepEqual(estimateBundleStats(""), { tokens: 0, redacted: 0 });
 });

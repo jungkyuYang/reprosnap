@@ -43,6 +43,14 @@ function safeMdInline(text) {
     .replace(/`/g, "'");
 }
 
+export function estimateBundleStats(text) {
+  const s = String(text ?? "");
+  return {
+    tokens: s ? Math.max(1, Math.ceil(s.length / 4)) : 0,
+    redacted: (s.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length,
+  };
+}
+
 /**
  * Generates an AI-Coding-Agent-ready Markdown bug bundle (Claude Code / Cursor / Codex).
  * Zero AI token cost — deterministic, causal, and privacy-sanitized.

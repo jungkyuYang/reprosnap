@@ -1,6 +1,7 @@
 import { sanitizeSnapshot, countRedactions } from "../core/sanitizer.js";
 import {
   generateAgentMarkdown,
+  estimateBundleStats,
   generatePlaywrightSpec,
   buildGitHubIssueUrl,
   buildLinearIssueUrl,
@@ -246,7 +247,12 @@ export function mountPopup({
           setStatus("Copied the previous note. Copy again to include your edits.");
           return;
         }
-        setStatus("Copied. Paste into your ticket or chat.");
+        const { tokens, redacted } = estimateBundleStats(report);
+        setStatus(
+          redacted > 0
+            ? `Copied (~${tokens} tokens · ${redacted} redacted). Paste into Cursor / Claude Code.`
+            : `Copied (~${tokens} tokens vs ~70K raw DOM). Paste into Cursor / Claude Code.`
+        );
         if (primaryAction === copyReport) {
           $("primaryBtn").textContent = "Copy again";
           flashButton($("primaryBtn"), "Copied ✓");
