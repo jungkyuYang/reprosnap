@@ -1,5 +1,25 @@
 import { installMainWorldHook } from "../injected/main-world-hook.js";
 
+async function updateRecordingBadge(tabId, recordingAvailable, eventCount = 0) {
+  if (!chrome.action?.setBadgeText || !Number.isInteger(tabId)) return;
+  try {
+    if (!recordingAvailable) {
+      await chrome.action.setBadgeText({ tabId, text: "" });
+      return;
+    }
+    const text = eventCount > 0 ? String(Math.min(eventCount, 99)) : "REC";
+    await chrome.action.setBadgeText({ tabId, text });
+    if (chrome.action.setBadgeBackgroundColor) {
+      await chrome.action.setBadgeBackgroundColor({
+        tabId,
+        color: eventCount > 0 ? "#dc2626" : "#2563eb",
+      });
+    }
+  } catch {
+    // Badge API is optional in restricted/mock environments.
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!["REPROSNAP_CAPTURE_TAB","REPROSNAP_NEW_REPORT"].includes(msg?.type)) return false;
 
@@ -22,6 +42,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           world: "MAIN",
           func: () => window.__REPROSNAP_NEW_REPORT__?.() === true
         });
+        if (frame?.result === true) await updateRecordingBadge(tab.id, true, 0);
         sendResponse({ok:frame?.result === true});
         return;
       }
@@ -67,6 +88,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         // Fallback for restricted chrome:// pages
       }
 
+      const eventCount =
+        (telemetry.consoleErrors?.length || 0) + (telemetry.failedRequests?.length || 0);
+      await updateRecordingBadge(tab.id, recordingAvailable, eventCount);
       sendResponse({ ok: true, recordingAvailable, tabId:tab.id, documentId, snapshot: { ...telemetry, screenshotDataUrl } });
     } catch (err) {
       sendResponse({ ok: false, error: err?.message || "Capture failed" });

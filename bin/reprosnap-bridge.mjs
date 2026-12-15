@@ -10,8 +10,15 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { sanitizeSnapshot } from "../src/core/sanitizer.js";
 import { generateAgentMarkdown, generatePlaywrightSpec } from "../src/core/bundle-generator.js";
+
+function writeFileAtomic(filePath, content) {
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, content, "utf8");
+  fs.renameSync(tmpPath, filePath);
+}
 
 const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MiB
 
@@ -75,6 +82,13 @@ export function createBridgeServer({
         chunks.push(chunk);
       });
 
+      req.on("error", () => {
+        if (!res.writableEnded) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Request stream error" }));
+        }
+      });
+
       req.on("end", () => {
         if (tooLarge || res.writableEnded) return;
         try {
@@ -86,9 +100,9 @@ export function createBridgeServer({
           const mdPath = path.join(outDir, "bug-context.md");
           const specPath = path.join(outDir, "repro.spec.ts");
           const jsonPath = path.join(outDir, "snapshot.json");
-          fs.writeFileSync(mdPath, generateAgentMarkdown(snapshot, note), "utf8");
-          fs.writeFileSync(specPath, generatePlaywrightSpec(snapshot), "utf8");
-          fs.writeFileSync(jsonPath, JSON.stringify(snapshot, null, 2), "utf8");
+          writeFileAtomic(mdPath, generateAgentMarkdown(snapshot, note));
+          writeFileAtomic(specPath, generatePlaywrightSpec(snapshot));
+          writeFileAtomic(jsonPath, JSON.stringify(snapshot, null, 2));
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: true, files: { mdPath, specPath, jsonPath } }));
         } catch (err) {
@@ -104,7 +118,7 @@ export function createBridgeServer({
   });
 }
 
-if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, "/")}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const port = Number(process.env.REPROSNAP_PORT || 49210);
   const server = createBridgeServer();
   server.listen(port, "127.0.0.1", () => {

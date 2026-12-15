@@ -10,10 +10,17 @@ export function installMainWorldHook() {
   const MAX = 30;
   const MAX_STEPS = 15;
   const state = {
+    startUrl: "",
     consoleErrors: [],
     failedRequests: [],
     clickTrail: []
   };
+
+  function markStartUrl() {
+    if (!state.startUrl && typeof location !== "undefined" && location?.href) {
+      state.startUrl = location.href;
+    }
+  }
 
   function pushCapped(arr, item, max) {
     arr.push(item);
@@ -29,7 +36,10 @@ export function installMainWorldHook() {
   function buildLocatorAndSelector(el) {
     if (!el || el.nodeType !== 1) return { selector: "", locator: null };
     const testId = el.getAttribute("data-testid") || el.getAttribute("data-test");
-    if (testId) return { selector: `[data-testid="${testId}"]`, locator: { kind: "testid", value: testId } };
+    if (testId) {
+      const escapedTestId = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(testId) : testId.replace(/["\\]/g, "\\$&");
+      return { selector: `[data-testid="${escapedTestId}"]`, locator: { kind: "testid", value: testId } };
+    }
     const tag = el.tagName.toLowerCase();
     const role = el.getAttribute("role") || (tag === "button" ? "button" : tag === "a" ? "link" : "");
     const aria = (el.getAttribute("aria-label") || "").trim();
@@ -71,36 +81,44 @@ export function installMainWorldHook() {
     pushCapped(state.consoleErrors, { at: new Date().toISOString(), ts: Date.now(), kind: "unhandledrejection", message: reason.slice(0, 600) }, MAX);
   });
 
-  // 2. fetch (handles URL objects + captures up to 1KB of 4xx/5xx body)
+  // 2. fetch (non-blocking error body capture, ignores AbortError, stamps start ts for causal correlation)
   const origFetch = window.fetch;
   if (typeof origFetch === "function") {
     window.fetch = async function (input, init) {
       const requests = state.failedRequests;
       const started = performance.now();
+      const startTs = Date.now();
       const method = (init?.method || (input && typeof input === "object" && input.method) || "GET").toUpperCase();
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input?.url || "");
       try {
         const res = await origFetch.apply(this, arguments);
         if (res && res.status >= 400) {
-          let responseBody = "";
-          try { responseBody = (await res.clone().text()).slice(0, 1024); } catch {}
-          pushCapped(requests, {
-            at: new Date().toISOString(), ts: Date.now(), transport: "fetch", method, url,
-            status: res.status, durationMs: Math.round(performance.now() - started), error: res.statusText || "", responseBody
-          }, MAX);
+          const entry = {
+            at: new Date().toISOString(), ts: startTs, transport: "fetch", method, url,
+            status: res.status, durationMs: Math.round(performance.now() - started), error: res.statusText || "", responseBody: ""
+          };
+          pushCapped(requests, entry, MAX);
+          try {
+            const cloned = res.clone();
+            void cloned.text().then((txt) => {
+              entry.responseBody = String(txt || "").slice(0, 1024);
+            }).catch(() => {});
+          } catch {}
         }
         return res;
       } catch (err) {
-        pushCapped(requests, {
-          at: new Date().toISOString(), ts: Date.now(), transport: "fetch", method, url,
-          status: 0, durationMs: Math.round(performance.now() - started), error: err?.message || "Network error", responseBody: ""
-        }, MAX);
+        if (err?.name !== "AbortError") {
+          pushCapped(requests, {
+            at: new Date().toISOString(), ts: startTs, transport: "fetch", method, url,
+            status: 0, durationMs: Math.round(performance.now() - started), error: err?.message || "Network error", responseBody: ""
+          }, MAX);
+        }
         throw err;
       }
     };
   }
 
-  // 3. XMLHttpRequest (Axios / legacy clients)
+  // 3. XMLHttpRequest (Axios / legacy clients; ignores explicit abort, supports responseType === "json")
   const origOpen = XMLHttpRequest.prototype.open;
   const origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url) {
@@ -110,13 +128,23 @@ export function installMainWorldHook() {
   XMLHttpRequest.prototype.send = function () {
     const requests = state.failedRequests;
     const started = performance.now();
+    const startTs = Date.now();
     const meta = this.__rsMeta || { method: "GET", url: "" };
+    let aborted = false;
+    this.addEventListener("abort", () => { aborted = true; }, { once: true });
     this.addEventListener("loadend", () => {
+      if (aborted) return;
       if (this.status === 0 || this.status >= 400) {
         let responseBody = "";
-        try { if (typeof this.responseText === "string") responseBody = this.responseText.slice(0, 1024); } catch {}
+        try {
+          if (this.responseType === "json" && this.response != null) {
+            responseBody = JSON.stringify(this.response).slice(0, 1024);
+          } else if (typeof this.responseText === "string") {
+            responseBody = this.responseText.slice(0, 1024);
+          }
+        } catch {}
         pushCapped(requests, {
-          at: new Date().toISOString(), ts: Date.now(), transport: "xhr", method: meta.method, url: meta.url,
+          at: new Date().toISOString(), ts: startTs, transport: "xhr", method: meta.method, url: meta.url,
           status: this.status, durationMs: Math.round(performance.now() - started), error: this.statusText || "", responseBody
         }, MAX);
       }
@@ -124,10 +152,14 @@ export function installMainWorldHook() {
     return origSend.apply(this, arguments);
   };
 
-  // 4. Click & non-secret input change capture
+  // 4. Click & non-secret input/select/textarea change capture (Shadow DOM aware)
+  const SENSITIVE_FIELD_RE = /(?:password|passwd|secret|token|api[_-]?key|otp|pin|cvv|cvc|ssn|cc-|card[_-]?num)/i;
+
   document.addEventListener("click", (ev) => {
-    const target = ev.target && ev.target.closest ? ev.target.closest("button, a, input, select, [role='button']") || ev.target : ev.target;
+    const rawTarget = (typeof ev.composedPath === "function" ? ev.composedPath()[0] : null) || ev.target;
+    const target = rawTarget && rawTarget.closest ? rawTarget.closest("button, a, input, select, textarea, [role='button']") || rawTarget : rawTarget;
     if (!target || target.nodeType !== 1) return;
+    markStartUrl();
     const { selector, locator } = buildLocatorAndSelector(target);
     const label = locator?.kind === "role" ? locator.value : (target.getAttribute("aria-label") || "").slice(0, 60);
     pushCapped(state.clickTrail, {
@@ -137,18 +169,32 @@ export function installMainWorldHook() {
   }, true);
 
   document.addEventListener("change", (ev) => {
-    const target = ev.target;
-    if (!target || !["INPUT", "SELECT"].includes(target.tagName)) return;
-    const isSecret = ["password", "email", "tel", "hidden"].includes((target.type || "").toLowerCase());
+    const target = (typeof ev.composedPath === "function" ? ev.composedPath()[0] : null) || ev.target;
+    if (!target || !["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
+    markStartUrl();
+    const inputType = (target.type || "").toLowerCase();
+    const fieldHints = `${target.name || ""} ${target.id || ""} ${target.getAttribute?.("autocomplete") || ""} ${target.getAttribute?.("aria-label") || ""}`;
+    const isSecret =
+      ["password", "email", "tel", "hidden", "number"].includes(inputType) ||
+      SENSITIVE_FIELD_RE.test(fieldHints);
     const { selector, locator } = buildLocatorAndSelector(target);
+    let action = "fill";
+    let value = isSecret ? "[ENV_SECRET]" : String(target.value || "").slice(0, 80);
+    if (target.tagName === "SELECT") {
+      action = "select";
+    } else if (inputType === "checkbox" || inputType === "radio") {
+      action = target.checked ? "check" : "uncheck";
+      value = String(Boolean(target.checked));
+    }
     pushCapped(state.clickTrail, {
-      at: new Date().toISOString(), ts: Date.now(), action: "fill", selector, locator,
+      at: new Date().toISOString(), ts: Date.now(), action, selector, locator,
       tag: target.tagName.toLowerCase(), label: target.getAttribute("placeholder") || target.name || "",
-      value: isSecret ? "[ENV_SECRET]" : String(target.value || "").slice(0, 80)
+      value
     }, MAX_STEPS);
   }, true);
 
   window.__REPROSNAP_NEW_REPORT__ = () => {
+    state.startUrl = "";
     state.consoleErrors = [];
     state.failedRequests = [];
     state.clickTrail = [];
@@ -158,6 +204,7 @@ export function installMainWorldHook() {
   window.__REPROSNAP_COLLECT__ = () => ({
     capturedAt: new Date().toISOString(),
     url: location.href,
+    startUrl: state.startUrl || location.href,
     title: document.title,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     userAgent: navigator.userAgent,

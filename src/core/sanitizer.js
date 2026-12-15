@@ -8,9 +8,9 @@ const PATTERNS = [
   { name: "basic_auth", regex: /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, replacement: "Basic [REDACTED]" },
   { name: "url_creds", regex: /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi, replacement: "$1[REDACTED_CREDS]@" },
   { name: "jwt", regex: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, replacement: "[REDACTED_JWT]" },
-  { name: "provider_keys", regex: /\b(?:(?:sk|pk|rk)_(?:live|test|proj)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, replacement: "[REDACTED_API_KEY]" },
-  { name: "query_or_hash_secret", regex: /([?&#](?:token|id_token|access_token|refresh_token|api_?key|secret|password|passwd|auth|code|session|sid|key)=)[^&#\s]+/gi, replacement: "$1[REDACTED]" },
-  { name: "json_secret", regex: /("(?:password|passwd|secret|token|access_token|refresh_token|apiKey|api_key|authorization)"\s*:\s*")[^"]+(")/gi, replacement: "$1[REDACTED]$2" },
+  { name: "provider_keys", regex: /\b(?:sk-(?:proj-|svcacct-|ant-api\d+-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|pk|rk)_(?:live|test|proj)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, replacement: "[REDACTED_API_KEY]" },
+  { name: "query_or_hash_secret", regex: /([?&#](?:token|id_token|access_token|refresh_token|api_?key|secret|password|passwd|auth|code|session|session_id|sid|key|client_secret|jwt|csrf|sig|x-amz-signature|x-amz-security-token|x-amz-credential)=)[^&#\s]+/gi, replacement: "$1[REDACTED]" },
+  { name: "json_secret", regex: /("(?:password|passwd|secret|token|access_token|accessToken|refresh_token|refreshToken|id_token|idToken|client_secret|clientSecret|session_id|sessionId|private_key|privateKey|apiKey|api_key|authorization|cookie|csrf|creditCard|cvv|ssn|otp)"\s*:\s*")[^"]+(")/gi, replacement: "$1[REDACTED]$2" },
   { name: "email", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: "[REDACTED_EMAIL]" }
 ];
 
@@ -30,6 +30,7 @@ export function sanitizeSnapshot(raw, { includeScreenshot = false } = {}) {
   return {
     capturedAt: safe.capturedAt || new Date().toISOString(),
     url: sanitizeText(safe.url || ""),
+    startUrl: safe.startUrl ? sanitizeText(safe.startUrl) : "",
     title: sanitizeText(safe.title || ""),
     viewport: { width, height },
     userAgent: sanitizeText(safe.userAgent || ""),

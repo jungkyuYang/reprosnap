@@ -10,21 +10,37 @@ export function buildCausalChain(s) {
   const chain = [];
   const lastErr = s.consoleErrors[s.consoleErrors.length - 1];
   const lastNet = s.failedRequests[s.failedRequests.length - 1];
-  const anchorTs = lastErr?.ts || lastNet?.ts || 0;
+  const anchorTs = Math.max(lastErr?.ts || 0, lastNet?.ts || 0);
 
   if (anchorTs > 0) {
     const triggerStep = [...s.clickTrail].reverse().find((c) => c.ts > 0 && anchorTs - c.ts >= 0 && anchorTs - c.ts <= 2500);
     if (triggerStep) {
-      chain.push(`${triggerStep.action === "fill" ? "Fill" : "Click"} "${triggerStep.label || triggerStep.selector}"`);
+      const verb =
+        triggerStep.action === "fill"
+          ? "Fill"
+          : triggerStep.action === "select"
+            ? "Select"
+            : triggerStep.action === "check"
+              ? "Check"
+              : triggerStep.action === "uncheck"
+                ? "Uncheck"
+                : "Click";
+      chain.push(`${verb} "${triggerStep.label || triggerStep.selector}"`);
     }
-    if (lastNet && (!lastErr || Math.abs(lastErr.ts - lastNet.ts) <= 2500)) {
+    if (lastNet && Math.abs(anchorTs - lastNet.ts) <= 2500) {
       chain.push(`${lastNet.method} ${lastNet.url} -> ${lastNet.status} (${lastNet.durationMs}ms)`);
     }
-    if (lastErr) {
+    if (lastErr && Math.abs(anchorTs - lastErr.ts) <= 2500) {
       chain.push(`${lastErr.kind}: ${lastErr.message.slice(0, 120)}`);
     }
   }
   return chain;
+}
+
+function safeMdInline(text) {
+  return String(text ?? "")
+    .replace(/[\r\n\u2028\u2029]+/g, " ")
+    .replace(/`/g, "'");
 }
 
 /**
@@ -37,31 +53,31 @@ export function generateAgentMarkdown(rawSnapshot, userNote = "") {
   const chain = buildCausalChain(s);
 
   const details = [
-    `- **URL**: ${s.url || "(unknown)"}`,
-    `- **Title**: ${s.title || "(untitled)"}`,
+    `- **URL**: ${safeMdInline(s.url || "(unknown)")}`,
+    `- **Title**: ${safeMdInline(s.title || "(untitled)")}`,
     `- **Viewport**: ${s.viewport.width}x${s.viewport.height}`,
-    `- **Captured At**: ${s.capturedAt}`,
-    safeNote ? `- **Reporter Note**: ${safeNote}` : null
+    `- **Captured At**: ${safeMdInline(s.capturedAt)}`,
+    safeNote ? `- **Reporter Note**: ${safeMdInline(safeNote)}` : null
   ].filter(Boolean);
   if (!s.consoleErrors.length && !s.failedRequests.length && !s.clickTrail.length) {
     return ["# Page details (ReproSnap)", "", ...details].join("\n");
   }
   const lines = [
     "# Bug report (ReproSnap)", "", ...details,
-    chain.length >= 2 ? `- **Trigger Chain (Auto-Correlated)**: ${chain.join(" -> ")}` : null,
+    chain.length >= 2 ? `- **Trigger Chain (Auto-Correlated)**: ${safeMdInline(chain.join(" -> "))}` : null,
     ``,
     `## 1. Console & Runtime Errors (${s.consoleErrors.length})`,
     s.consoleErrors.length === 0
       ? `- None captured`
-      : s.consoleErrors.map((e, i) => `${i + 1}. \`[${e.kind}]\` ${e.message}`).join("\n"),
+      : s.consoleErrors.map((e, i) => `${i + 1}. \`[${safeMdInline(e.kind)}]\` ${safeMdInline(e.message)}`).join("\n"),
     ``,
     `## 2. Failed Network Requests (${s.failedRequests.length})`,
     s.failedRequests.length === 0
       ? `- None captured`
       : s.failedRequests
           .map((r, i) => {
-            const bodyPart = r.responseBody ? `\n   - Response: \`${r.responseBody.slice(0, 260)}\`` : "";
-            return `${i + 1}. \`[${r.transport}] ${r.method} ${r.status}\` ${r.url} (${r.durationMs}ms)${r.error ? ` — ${r.error}` : ""}${bodyPart}`;
+            const bodyPart = r.responseBody ? `\n   - Response: \`${safeMdInline(r.responseBody.slice(0, 260))}\`` : "";
+            return `${i + 1}. \`[${safeMdInline(r.transport)}] ${safeMdInline(r.method)} ${r.status}\` ${safeMdInline(r.url)} (${r.durationMs}ms)${r.error ? ` — ${safeMdInline(r.error)}` : ""}${bodyPart}`;
           })
           .join("\n"),
     ``,
@@ -70,8 +86,17 @@ export function generateAgentMarkdown(rawSnapshot, userNote = "") {
       ? `- None captured`
       : s.clickTrail
           .map((c, i) => {
-            const verb = c.action === "fill" ? `Fill \`${c.selector}\` with \`${c.value || "[REDACTED]"}\`` : `Click \`${c.selector}\``;
-            return `${i + 1}. ${verb}${c.label ? ` ("${c.label}")` : ""}`;
+            const verb =
+              c.action === "fill"
+                ? `Fill \`${safeMdInline(c.selector)}\` with \`${safeMdInline(c.value || "[REDACTED]")}\``
+                : c.action === "select"
+                  ? `Select \`${safeMdInline(c.value || "")}\` on \`${safeMdInline(c.selector)}\``
+                  : c.action === "check"
+                    ? `Check \`${safeMdInline(c.selector)}\``
+                    : c.action === "uncheck"
+                      ? `Uncheck \`${safeMdInline(c.selector)}\``
+                      : `Click \`${safeMdInline(c.selector)}\``;
+            return `${i + 1}. ${verb}${c.label ? ` ("${safeMdInline(c.label)}")` : ""}`;
           })
           .join("\n"),
     ``,
@@ -102,13 +127,22 @@ function buildPlaywrightLocatorExpr(step) {
  */
 export function generatePlaywrightSpec(rawSnapshot) {
   const s = sanitizeSnapshot(rawSnapshot);
-  const targetUrl = JSON.stringify(s.url || "http://localhost:3000");
+  const targetUrl = JSON.stringify(s.startUrl || s.url || "http://localhost:3000");
 
   const stepsCode = s.clickTrail.length
     ? s.clickTrail
         .map((c, i) => {
           const safeComment = c.label ? `: ${c.label.replace(/[\r\n\u2028\u2029]+/g, " ")}` : "";
           const locatorExpr = buildPlaywrightLocatorExpr(c);
+          if (c.action === "select") {
+            return `  // Step ${i + 1}${safeComment}\n  await ${locatorExpr}.first().selectOption(${JSON.stringify(c.value || "")});`;
+          }
+          if (c.action === "check") {
+            return `  // Step ${i + 1}${safeComment}\n  await ${locatorExpr}.first().check();`;
+          }
+          if (c.action === "uncheck") {
+            return `  // Step ${i + 1}${safeComment}\n  await ${locatorExpr}.first().uncheck();`;
+          }
           if (c.action === "fill") {
             const fillVal = c.value === "[ENV_SECRET]" ? `process.env.REPRO_INPUT_${i + 1} ?? ''` : JSON.stringify(c.value || "");
             return `  // Step ${i + 1}${safeComment}\n  await ${locatorExpr}.first().fill(${fillVal});`;
@@ -117,6 +151,10 @@ export function generatePlaywrightSpec(rawSnapshot) {
         })
         .join("\n")
     : `  // No interaction steps recorded — add steps here`;
+
+  const settleNetworkLine = s.failedRequests.length
+    ? "\n  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});\n"
+    : "";
 
   return `import { test, expect } from '@playwright/test';
 
@@ -135,8 +173,7 @@ test('repro captured by ReproSnap', async ({ page }) => {
   await page.setViewportSize({ width: ${s.viewport.width}, height: ${s.viewport.height} });
   await page.goto(${targetUrl}, { waitUntil: 'domcontentloaded' });
 
-${stepsCode}
-
+${stepsCode}${settleNetworkLine}
   // Assert zero console errors and zero 4xx/5xx responses after fix
   expect(consoleErrors, 'Expected no console/runtime errors').toEqual([]);
   expect(failedResponses, 'Expected no failed HTTP requests').toEqual([]);

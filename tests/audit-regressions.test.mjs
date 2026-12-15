@@ -1,0 +1,211 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+import { sanitizeSnapshot, sanitizeText } from "../src/core/sanitizer.js";
+import {
+  buildCausalChain,
+  generateAgentMarkdown,
+  generatePlaywrightSpec,
+} from "../src/core/bundle-generator.js";
+import { installMainWorldHook } from "../src/injected/main-world-hook.js";
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("sanitizeText redacts hyphenated OpenAI/Anthropic keys, ASIA STS keys, camelCase JSON secrets, and AWS presigned params", () => {
+  const input = [
+    "sk-proj-1234567890abcdefghijklmnop",
+    "sk-ant-api03-1234567890abcdefghijklmnop",
+    "ASIAIOSFODNN7EXAMPLE",
+    '{"accessToken":"tok_abc123","clientSecret":"cs_999","privateKey":"pem_xyz","otp":"482910"}',
+    "https://s3.example.com/file.png?X-Amz-Signature=deadbeef1234&X-Amz-Security-Token=sts_secret",
+  ].join(" ");
+  const out = sanitizeText(input);
+  for (const leak of [
+    "sk-proj-",
+    "sk-ant-api03-",
+    "ASIAIOSFODNN7EXAMPLE",
+    "tok_abc123",
+    "cs_999",
+    "pem_xyz",
+    "482910",
+    "deadbeef1234",
+    "sts_secret",
+  ]) {
+    assert.equal(out.includes(leak), false, `expected ${leak} to be redacted`);
+  }
+});
+
+test("generatePlaywrightSpec uses startUrl, emits selectOption/check/uncheck, and waits for async failed responses", () => {
+  const spec = generatePlaywrightSpec({
+    url: "https://app.example.com/checkout/error",
+    startUrl: "https://app.example.com/cart",
+    viewport: { width: 1280, height: 800 },
+    clickTrail: [
+      { action: "select", selector: "#plan", locator: { kind: "css", value: "#plan" }, value: "pro", label: "Plan" },
+      { action: "check", selector: "#tos", locator: { kind: "css", value: "#tos" }, value: "true", label: "Terms" },
+      { action: "uncheck", selector: "#promo", locator: { kind: "css", value: "#promo" }, value: "false", label: "Promo" },
+      { action: "click", selector: '[data-testid="pay"]', locator: { kind: "testid", value: "pay" }, label: "Pay" },
+    ],
+    failedRequests: [{ ts: 5000, method: "POST", url: "https://app.example.com/api/pay", status: 500, durationMs: 420 }],
+    consoleErrors: [],
+  });
+  assert.ok(spec.includes('await page.goto("https://app.example.com/cart"'));
+  assert.ok(spec.includes('.selectOption("pro")'));
+  assert.ok(spec.includes(".check()"));
+  assert.ok(spec.includes(".uncheck()"));
+  assert.ok(spec.includes("waitForLoadState('networkidle'"));
+});
+
+test("buildCausalChain anchors on latest failure timestamp and markdown fences backticks/headings", () => {
+  const s = sanitizeSnapshot({
+    url: "https://app.example.com/checkout",
+    clickTrail: [{ ts: 9500, action: "click", selector: "#pay", label: "Pay" }],
+    consoleErrors: [{ ts: 1000, kind: "console.error", message: "Old warning `\n## 4. Malicious Heading`" }],
+    failedRequests: [{ ts: 10000, method: "POST", url: "https://app.example.com/api/pay", status: 500, durationMs: 500 }],
+  });
+  const chain = buildCausalChain(s);
+  assert.ok(chain.some((step) => step.includes('Click "Pay"')));
+  assert.ok(chain.some((step) => step.includes("POST https://app.example.com/api/pay -> 500")));
+
+  const md = generateAgentMarkdown(s);
+  assert.equal(md.includes("\n## 4. Malicious Heading"), false);
+});
+
+test("main-world-hook captures startUrl, select/checkbox/textarea, redacts number/otp inputs, ignores AbortError, and handles JSON XHR", async () => {
+  const docListeners = new Map();
+  const winListeners = new Map();
+  let currentHref = "https://app.example.com/cart";
+
+  class FakeXHR {
+    constructor() {
+      this._listeners = new Map();
+      this.status = 0;
+      this.statusText = "";
+      this.responseType = "";
+      this.response = null;
+      this.responseText = "";
+    }
+    addEventListener(name, fn) {
+      this._listeners.set(name, fn);
+    }
+    open() {}
+    send() {}
+    emit(name) {
+      this._listeners.get(name)?.();
+    }
+  }
+
+  let bodyResolve;
+  const bodyPromise = new Promise((r) => { bodyResolve = r; });
+
+  const sandbox = {
+    window: null,
+    document: {
+      title: "Cart",
+      addEventListener(type, fn) {
+        docListeners.set(type, fn);
+      },
+    },
+    location: {
+      get href() { return currentHref; },
+    },
+    navigator: { userAgent: "test-ua" },
+    performance: { now: () => 100 },
+    CSS: { escape: (s) => String(s).replace(/["\\]/g, "\\$&") },
+    XMLHttpRequest: FakeXHR,
+    console: { error: () => {} },
+    URL,
+    Date,
+  };
+  sandbox.window = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener(type, fn) {
+      winListeners.set(type, fn);
+    },
+    fetch: async (url) => {
+      if (String(url).includes("abort")) {
+        const err = new Error("Aborted");
+        err.name = "AbortError";
+        throw err;
+      }
+      return {
+        status: 500,
+        statusText: "Internal Server Error",
+        clone: () => ({ text: () => bodyPromise }),
+      };
+    },
+  };
+
+  vm.runInNewContext(`(${installMainWorldHook.toString()})();`, sandbox);
+
+  // 1. Trigger select + number input + checkbox on /cart
+  const makeEl = (tag, props = {}) => ({
+    nodeType: 1,
+    tagName: tag,
+    id: props.id || "",
+    name: props.name || "",
+    type: props.type || "",
+    value: props.value || "",
+    checked: Boolean(props.checked),
+    className: "",
+    innerText: props.text || "",
+    getAttribute: (k) => props.attrs?.[k] ?? null,
+    closest: () => null,
+  });
+
+  docListeners.get("change")({ target: makeEl("SELECT", { id: "plan", value: "pro" }) });
+  docListeners.get("change")({ target: makeEl("INPUT", { id: "otp", type: "number", value: "123456" }) });
+  docListeners.get("change")({ target: makeEl("INPUT", { id: "tos", type: "checkbox", checked: true }) });
+  docListeners.get("change")({ target: makeEl("TEXTAREA", { id: "notes", value: "checkout bug" }) });
+
+  // Navigate SPA route before collecting
+  currentHref = "https://app.example.com/checkout";
+
+  // 2. Non-blocking fetch 500 + ignored AbortError
+  const res = await sandbox.window.fetch("https://app.example.com/api/pay", { method: "POST" });
+  assert.equal(res.status, 500);
+  bodyResolve('{"error":"db down"}');
+  await Promise.resolve();
+  await Promise.resolve();
+
+  await assert.rejects(() => sandbox.window.fetch("https://app.example.com/api/abort"), { name: "AbortError" });
+
+  // 3. XHR json error vs aborted XHR
+  const xhrErr = new sandbox.XMLHttpRequest();
+  xhrErr.open("POST", "https://app.example.com/api/xhr-fail");
+  xhrErr.send();
+  xhrErr.status = 502;
+  xhrErr.responseType = "json";
+  xhrErr.response = { code: "BAD_GATEWAY" };
+  xhrErr.emit("loadend");
+
+  const xhrAbort = new sandbox.XMLHttpRequest();
+  xhrAbort.open("GET", "https://app.example.com/api/xhr-abort");
+  xhrAbort.send();
+  xhrAbort.status = 0;
+  xhrAbort.emit("abort");
+  xhrAbort.emit("loadend");
+
+  const collected = sandbox.window.__REPROSNAP_COLLECT__();
+  assert.equal(collected.startUrl, "https://app.example.com/cart");
+  assert.equal(collected.url, "https://app.example.com/checkout");
+  assert.equal(collected.clickTrail.length, 4);
+  assert.equal(collected.clickTrail[0].action, "select");
+  assert.equal(collected.clickTrail[1].value, "[ENV_SECRET]");
+  assert.equal(collected.clickTrail[2].action, "check");
+  assert.equal(collected.clickTrail[3].tag, "textarea");
+  assert.equal(collected.failedRequests.length, 2);
+  assert.ok(collected.failedRequests[0].responseBody.includes("db down"));
+  assert.ok(collected.failedRequests[1].responseBody.includes("BAD_GATEWAY"));
+});
+
+test("reprosnap-bridge uses cross-platform pathToFileURL entrypoint check", () => {
+  const src = fs.readFileSync(path.join(rootDir, "bin/reprosnap-bridge.mjs"), "utf8");
+  assert.ok(src.includes("pathToFileURL(path.resolve(process.argv[1])).href"));
+  assert.ok(src.includes("writeFileAtomic"));
+});
