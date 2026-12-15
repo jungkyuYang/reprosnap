@@ -7,7 +7,14 @@ let primaryAction = null;
 let recordingTarget = null;
 
 const $ = (id) => document.getElementById(id);
-const setStatus = (msg) => { $("status").textContent = msg; };
+const setStatus = (msg, tone = "info") => {
+  const el = $("status");
+  el.textContent = msg;
+  if (el.dataset) {
+    if (msg && tone === "error") el.dataset.tone = "error";
+    else delete el.dataset.tone;
+  }
+};
 
 function setPopupState(state, pillLabel) {
   if (typeof document !== "undefined" && document.body?.dataset) {
@@ -36,8 +43,8 @@ function renderSummaryChips(steps, errors, requests) {
   chipsEl.textContent = "";
   const items = [
     { n: steps, label: steps === 1 ? "1 step" : `${steps} steps`, alert: false },
-    { n: errors, label: errors === 1 ? "1 error" : `${errors} errors`, alert: true },
-    { n: requests, label: requests === 1 ? "1 failed API" : `${requests} failed APIs`, alert: true },
+    { n: errors, label: errors === 1 ? "! 1 error" : `! ${errors} errors`, alert: true },
+    { n: requests, label: requests === 1 ? "! 1 failed API" : `! ${requests} failed APIs`, alert: true },
   ];
   for (const item of items) {
     if (item.n <= 0) continue;
@@ -116,7 +123,7 @@ async function init() {
   const captureTimer = setTimeout(() => {
     if (captureSettled) return;
     captureSettled = true;
-    setPopupState("error", "Timed out");
+    setPopupState("error", "! Timed out");
     showAction("Tab didn’t respond in time", "The page may be frozen or restricted. Switch tabs or try again.", "Try again", () => location.reload());
   }, 6000);
   captureTimer.unref?.();
@@ -126,7 +133,7 @@ async function init() {
     captureSettled = true;
     clearTimeout(captureTimer);
     if (chrome.runtime.lastError || !res?.ok || !res.snapshot) {
-      setPopupState("error", "Capture error");
+      setPopupState("error", "! Capture error");
       showAction("Couldn’t read this tab", "Switch to the web page you want to report, then try again.", "Try again", () => location.reload());
       return;
     }
@@ -139,15 +146,15 @@ async function init() {
     const errors = safe.consoleErrors.length, requests = safe.failedRequests.length, steps = safe.clickTrail.length;
     $("reportOptions").hidden = false;
     if (!res.recordingAvailable) {
-      setPopupState("restricted", "Restricted tab");
+      setPopupState("restricted", "! Restricted tab");
       showAction("Page details only", "Chrome blocked recording on this tab. Open ReproSnap on a regular web page to record steps.", "Copy page details", copyReport);
     } else if (errors + requests + steps === 0) {
-      setPopupState("empty", "0 events");
+      setPopupState("empty", "● Armed · 0 events");
       showAction("Ready to record", "Return to this page, repeat the problem, then open ReproSnap again.", "Return to page", () => window.close());
       $("copyAgentBtn").before($("noteField"));
       $("copyAgentBtn").hidden = false;
     } else {
-      setPopupState("ready", "Ready");
+      setPopupState("ready", "✓ Ready");
       $("counts").textContent = [[steps,"step"],[errors,"error"],[requests,"failed request"]]
         .filter(([n]) => n>0).map(([n,text]) => n+" "+text+(n===1?"":"s")).join(" · ");
       $("counts").hidden = false;
@@ -177,6 +184,12 @@ function downloadBlob(content, mime, filename) {
 
 $("sendAgentBtn").addEventListener("click", async () => {
   if (!rawSnapshot) return;
+  const btn = $("sendAgentBtn");
+  if (btn.disabled) return;
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.setAttribute?.("aria-busy", "true");
+  btn.textContent = "Sending…";
   try {
     const res = await fetch("http://127.0.0.1:49210/ingest", {
       method: "POST",
@@ -185,10 +198,15 @@ $("sendAgentBtn").addEventListener("click", async () => {
     });
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || "Bridge rejected payload");
-    flashButton($("sendAgentBtn"), "Sent ✓");
+    btn.textContent = original;
+    flashButton(btn, "Sent ✓");
     setStatus("Sent to .reprosnap/latest/ (bug-context.md + repro.spec.ts)!");
   } catch {
-    setStatus("Local agent unavailable. Copy the report instead, or start the local bridge.");
+    btn.textContent = original;
+    setStatus("Local agent unavailable. Copy the report instead, or start the local bridge.", "error");
+  } finally {
+    btn.disabled = false;
+    btn.removeAttribute?.("aria-busy");
   }
 });
 
@@ -204,7 +222,10 @@ async function copyReport() {
       return;
     }
     setStatus("Copied. Paste into your ticket or chat.");
-    if (primaryAction === copyReport) $("primaryBtn").textContent = "Copy again";
+    if (primaryAction === copyReport) {
+      $("primaryBtn").textContent = "Copy again";
+      flashButton($("primaryBtn"), "Copied ✓");
+    }
     if (recordingTarget) {
       $("newReportBtn").textContent = "Start next report";
       $("status").after($("newReportBtn"));
@@ -223,21 +244,25 @@ $("note").addEventListener("input", () => {
   if (primaryAction === copyReport) $("primaryBtn").textContent = $("counts").hidden ? "Copy page details" : "Copy bug report";
   if (recordingTarget) {
     $("newReportBtn").textContent = "Clear recording and start again";
-    $("openGhBtn").after($("newReportBtn"));
+    const slot = $("resetSlot");
+    if (slot?.append) slot.append($("newReportBtn"));
+    else $("issueRow")?.after?.($("newReportBtn"));
   }
   setStatus("");
 });
 $("newReportBtn").addEventListener("click", async () => {
   if (!recordingTarget) return;
   $("newReportBtn").disabled = true;
+  $("newReportBtn").setAttribute?.("aria-busy", "true");
   try {
     const reply = await chrome.runtime.sendMessage({type:"REPROSNAP_NEW_REPORT", ...recordingTarget});
     if (!reply?.ok) throw Error();
     try { await chrome.storage?.session?.remove?.("draftNote"); } catch {}
     window.close();
   } catch {
-    setStatus("Couldn’t start a new report. Your current report is still here. Reopen ReproSnap on the page to try again.");
+    setStatus("Couldn’t start a new report. Your current report is still here. Reopen ReproSnap on the page to try again.", "error");
     $("newReportBtn").disabled = false;
+    $("newReportBtn").removeAttribute?.("aria-busy");
   }
 });
 $("copyAgentBtn").addEventListener("click", copyReport);
@@ -292,6 +317,13 @@ $("pwDownloadBtn")?.addEventListener("click", () => {
   setStatus("Downloaded Playwright .spec.ts repro file!");
 });
 
+$("ghRepo")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    $("openGhBtn")?.click();
+  }
+});
+
 $("openGhBtn").addEventListener("click", async () => {
   if (!rawSnapshot) return;
   const repo = $("ghRepo").value.trim();
@@ -300,7 +332,7 @@ $("openGhBtn").addEventListener("click", async () => {
     try { await chrome.storage.local.set({ ghRepo: repo }); } catch {}
     chrome.tabs.create({ url: issueUrl });
   } catch (err) {
-    setStatus(err?.message || "Invalid repo format (use owner/repo).");
+    setStatus(err?.message || "Invalid repo format (use owner/repo).", "error");
   }
 });
 
@@ -314,9 +346,19 @@ $("openLinearBtn")?.addEventListener("click", () => {
 $("openReproWebBtn")?.addEventListener("click", async () => {
   if (!rawSnapshot) return;
   const report = generateAgentMarkdown(rawSnapshot, $("note").value);
-  try { await navigator.clipboard.writeText(report); } catch {}
-  chrome.tabs.create({ url: "https://reproweb-agent.vercel.app/" });
-  setStatus("Copied report & opened ReproWeb Agent (paste into Paste Bug Log tab).");
+  try {
+    await navigator.clipboard.writeText(report);
+    $("manualCopy").hidden = true;
+    flashButton($("openReproWebBtn"), "Copied ✓");
+    setStatus("Copied redacted report & opening ReproWeb Agent…");
+    chrome.tabs.create({ url: "https://reproweb-agent.vercel.app/" });
+  } catch {
+    $("manualCopy").hidden = false;
+    $("reportText").value = report;
+    setStatus("Clipboard blocked — press Ctrl+C (⌘C on Mac), then paste into ReproWeb Agent.", "error");
+    $("reportText").focus();
+    $("reportText").select();
+  }
 });
 
 init();

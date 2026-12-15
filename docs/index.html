@@ -67,31 +67,43 @@
       ]
     }
   </script>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("reprosnap.theme");
+        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.setAttribute("data-theme", t || (prefersLight ? "light" : "dark"));
+        var l = localStorage.getItem("reprosnap.lang");
+        if (l === "ko" || l === "en") document.documentElement.lang = l;
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root, html[data-theme="dark"] {
       color-scheme: dark;
-      --bg:#070d1a; --card:#0f172a; --card-alt:#0b1224; --border:#1e293b; --border-strong:#334155;
-      --text:#f8fafc; --muted:#94a3b8; --accent:#3b82f6; --accent-hover:#2563eb; --accent2:#38bdf8;
+      --bg:#070d1a; --card:#0f172a; --card-alt:#0b1224; --border:#1e293b; --border-strong:#475569;
+      --text:#f8fafc; --muted:#94a3b8; --accent:#2563eb; --accent-hover:#1d4ed8; --accent2:#38bdf8; --primary-fg:#ffffff;
       --code-bg:#020617; --code-text:#e2e8f0; --danger-bg:#7f1d1d; --danger-border:#ef4444; --danger-text:#fecaca;
       --ok-bg:#052e16; --ok-border:#16a34a; --ok-text:#bbf7d0; --focus:#7dd3fc;
     }
     html[data-theme="light"] {
       color-scheme: light;
-      --bg:#f8fafc; --card:#ffffff; --card-alt:#f1f5f9; --border:#cbd5e1; --border-strong:#94a3b8;
-      --text:#0f172a; --muted:#475569; --accent:#1d4ed8; --accent-hover:#1e40af; --accent2:#0369a1;
+      --bg:#f8fafc; --card:#ffffff; --card-alt:#f1f5f9; --border:#cbd5e1; --border-strong:#64748b;
+      --text:#0f172a; --muted:#475569; --accent:#1d4ed8; --accent-hover:#1e40af; --accent2:#0369a1; --primary-fg:#ffffff;
       --code-bg:#0f172a; --code-text:#f1f5f9; --danger-bg:#fef2f2; --danger-border:#dc2626; --danger-text:#991b1b;
       --ok-bg:#f0fdf4; --ok-border:#16a34a; --ok-text:#166534; --focus:#2563eb;
     }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    html { scrollbar-gutter:stable; overflow-y:scroll; }
+    body { min-height:100dvh; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
     html[lang="ko"] body { word-break:keep-all; }
     .skip-link {
       position:absolute; left:-9999px; top:8px; z-index:100;
-      background:var(--accent); color:#fff; padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none;
+      background:var(--accent); color:var(--primary-fg); padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none;
     }
-    .skip-link:focus { left:12px; }
-    .wrap { max-width:1040px; margin:0 auto; padding:24px 18px 64px; }
-    nav { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding-bottom:28px; }
+    .skip-link:focus, .skip-link:focus-visible { left:12px; }
+    .wrap { max-width:1040px; margin:0 auto; padding:24px 18px calc(64px + env(safe-area-inset-bottom, 0px)); }
+    header nav { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding-bottom:28px; }
     .logo { font-weight:800; font-size:19px; letter-spacing:-.03em; display:flex; align-items:center; gap:8px; }
     .dot { width:10px; height:10px; border-radius:999px; background:#ef4444; box-shadow:0 0 10px #ef4444; }
     .nav-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -99,8 +111,10 @@
     .ctrl-btn {
       min-height:44px; min-width:44px; padding:6px 12px; border-radius:8px; font-size:13px; font-weight:600;
       border:1px solid var(--border-strong); background:var(--card); color:var(--text); cursor:pointer;
+      transition:background .12s ease, transform .1s ease;
     }
     .ctrl-btn:hover { background:var(--card-alt); }
+    .ctrl-btn:active { transform:scale(.97); }
     :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
     .hero { text-align:center; max-width:780px; margin:0 auto 32px; }
     h1 { font-size:clamp(28px,5vw,46px); line-height:1.15; letter-spacing:-.03em; margin:12px 0 14px; }
@@ -110,9 +124,11 @@
       display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 20px;
       border-radius:9px; font-weight:700; font-size:14px; text-decoration:none;
       border:1px solid var(--border-strong); color:var(--text); background:var(--card); cursor:pointer;
+      transition:background .12s ease, border-color .12s ease, transform .1s ease;
     }
     .btn:hover { background:var(--card-alt); }
-    .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .btn:active { transform:scale(.97); }
+    .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--primary-fg); }
     .btn.primary:hover { background:var(--accent-hover); }
     .btn.danger { background:var(--danger-bg); border-color:var(--danger-border); color:var(--danger-text); }
     .btn[data-copied="true"] { background:var(--ok-bg); border-color:var(--ok-border); color:var(--ok-text); }
@@ -132,28 +148,39 @@
     .sim-app { background:var(--card-alt); border:1px solid var(--border); border-radius:11px; padding:16px; display:grid; gap:10px; }
     .sim-app label { font-size:12.5px; color:var(--muted); display:grid; gap:4px; }
     .sim-app input {
-      width:100%; min-height:44px; padding:8px 10px; border-radius:8px; font-size:13.5px;
+      width:100%; min-height:44px; padding:8px 10px; border-radius:8px; font-size:14px;
       border:1px solid var(--border-strong); background:var(--card); color:var(--text);
     }
-    .sim-log { font-size:12px; padding:10px; border-radius:8px; background:var(--card); border:1px solid var(--border); color:var(--muted); display:grid; gap:4px; }
+    .sim-log { font-size:12px; padding:10px; border-radius:8px; background:var(--card); border:1px solid var(--border); color:var(--muted); display:grid; gap:4px; overflow-wrap:anywhere; }
     .sim-log strong { color:var(--text); }
     .sim-out { min-width:0; }
-    .tabs { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center; }
+    .tabs-bar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+    .tabs { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     .tab {
       min-height:44px; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600;
       background:var(--card-alt); color:var(--muted); border:1px solid var(--border); cursor:pointer;
+      transition:background .12s ease, transform .1s ease;
     }
-    .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
-    .copy-btn { margin-left:auto; }
+    .tab:active { transform:scale(.97); }
+    .tab.active { background:var(--accent); color:var(--primary-fg); border-color:var(--accent); }
     pre {
       background:var(--code-bg); border:1px solid var(--border); border-radius:9px; padding:14px;
       overflow-x:auto; font-size:12.5px; color:var(--code-text); line-height:1.5; max-width:100%;
     }
     .section-title { text-align:center; font-size:25px; margin-bottom:8px; }
     .section-sub { text-align:center; color:var(--muted); font-size:14.5px; margin-bottom:20px; }
+    .compare-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:12px; background:var(--card); }
+    .compare-table { width:100%; border-collapse:collapse; font-size:13.5px; text-align:left; }
+    .compare-table th, .compare-table td { padding:12px 14px; overflow-wrap:anywhere; }
+    .compare-table thead tr { border-bottom:1px solid var(--border-strong); background:var(--card-alt); }
+    .compare-table tbody tr { border-bottom:1px solid var(--border); }
+    .compare-table tbody tr:last-child { border-bottom:0; }
+    .compare-table .col-cap { font-weight:700; }
+    .compare-table .col-rs { font-weight:600; }
+    .compare-table .col-muted { color:var(--muted); }
     .pricing { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px; margin-bottom:48px; }
     .price-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; display:flex; flex-direction:column; }
-    .price-card.featured { border-color:var(--accent); box-shadow:0 0 0 1px rgba(59,130,246,.35); }
+    .price-card.featured { border-color:var(--accent); box-shadow:0 0 0 1px rgba(37,99,235,.45); }
     .price { font-size:30px; font-weight:800; margin:10px 0; }
     .price span { font-size:13.5px; font-weight:500; color:var(--muted); }
     .price-card ul { list-style:none; margin:12px 0 20px; flex:1; }
@@ -164,22 +191,50 @@
     .faq summary { cursor:pointer; font-weight:700; font-size:14.5px; padding:4px 0; }
     .faq p { margin-top:8px; font-size:13.5px; color:var(--muted); }
     footer { text-align:center; color:var(--muted); font-size:12.5px; margin-top:40px; padding-top:20px; border-top:1px solid var(--border); }
-    footer a { color:var(--text); }
+    footer a { display:inline-flex; align-items:center; min-height:44px; padding:0 4px; color:var(--text); }
+    @media (max-width:640px) {
+      .sim-app input { font-size:16px; }
+      .tabs-bar { flex-direction:column; align-items:stretch; }
+      .tabs { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+      .copy-btn { width:100%; }
+      .compare-wrap { border:0; background:transparent; overflow:visible; }
+      .compare-table, .compare-table tbody { display:grid; gap:12px; }
+      .compare-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      .compare-table tbody tr {
+        display:grid; gap:6px; padding:14px; border:1px solid var(--border);
+        border-radius:12px; background:var(--card);
+      }
+      .compare-table td { display:grid; gap:2px; padding:0; }
+      .compare-table td.col-cap { font-size:15px; padding-bottom:6px; border-bottom:1px solid var(--border); margin-bottom:2px; }
+      .compare-table td[data-label]::before {
+        content:attr(data-label); font-size:11.5px; font-weight:700; color:var(--accent2);
+      }
+      .compare-table td.col-muted[data-label]::before { color:var(--muted); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration:0.01ms !important;
+        animation-duration:0.01ms !important;
+        scroll-behavior:auto !important;
+      }
+    }
   </style>
 </head>
 <body>
   <a href="#main" class="skip-link" data-i18n="skip">Skip to main content</a>
   <div class="wrap">
-    <nav aria-label="Primary navigation">
-      <div class="logo"><span class="dot" aria-hidden="true"></span> ReproSnap</div>
-      <div class="nav-controls">
-        <span class="pill" data-i18n="pill">v0.3.3 · 100% Local-First · $0 AI Cost</span>
-        <button type="button" id="langBtn" class="ctrl-btn" aria-label="Switch language">한국어</button>
-        <button type="button" id="themeBtn" class="ctrl-btn" aria-label="Toggle light or dark theme">Light</button>
-      </div>
-    </nav>
+    <header>
+      <nav aria-label="Primary navigation">
+        <div class="logo"><span class="dot" aria-hidden="true"></span> ReproSnap</div>
+        <div class="nav-controls">
+          <span class="pill" data-i18n="pill">v0.3.3 · 100% Local-First · $0 AI Cost</span>
+          <button type="button" id="langBtn" class="ctrl-btn" aria-label="Switch language">한국어</button>
+          <button type="button" id="themeBtn" class="ctrl-btn" aria-label="Toggle light or dark theme">Light</button>
+        </div>
+      </nav>
+    </header>
 
-    <main id="main">
+    <main id="main" tabindex="-1">
       <section class="hero">
         <h1 data-i18n="heroTitle">Turn any browser crash into a Playwright test in 1 click.</h1>
         <p data-i18n="heroDesc">Capture console errors, failed fetch/XHR payloads, and click trails locally — automatically redacting JWTs, Bearer tokens, and emails before anything leaves your tab.</p>
@@ -192,8 +247,8 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>17 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong>28+ PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
-        <div class="metric"><strong>3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
+        <div class="metric"><strong data-i18n="m3Val">30+ PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
       <section id="demo" class="demo" aria-labelledby="demoTitle">
@@ -205,7 +260,7 @@
             <strong style="font-size:14px;" data-i18n="simAppTitle">Demo Checkout Page</strong>
             <label>
               <span data-i18n="simEmailLabel">Customer Email (redacted automatically)</span>
-              <input id="simEmail" type="email" value="alex.dev@example.com" />
+              <input id="simEmail" type="email" inputmode="email" value="alex.dev@example.com" />
             </label>
             <label>
               <span data-i18n="simCouponLabel">Coupon Code</span>
@@ -217,20 +272,22 @@
           </div>
 
           <div class="sim-out">
-            <div class="tabs" role="tablist" aria-label="Export output format">
-              <button type="button" role="tab" aria-selected="true" class="tab active" id="tabMd" data-tab="md" data-i18n="tabMd">AI Bug Report (.md)</button>
-              <button type="button" role="tab" aria-selected="false" class="tab" id="tabPw" data-tab="pw" data-i18n="tabPw">Playwright (.spec.ts)</button>
-              <button type="button" class="btn copy-btn" id="copySampleBtn" data-i18n="copyBtn">Copy Output</button>
+            <div class="tabs-bar">
+              <div class="tabs" role="tablist" aria-label="Export output format">
+                <button type="button" role="tab" aria-selected="true" aria-controls="demoCode" class="tab active" id="tabMd" data-tab="md" data-i18n="tabMd">AI Bug Report (.md)</button>
+                <button type="button" role="tab" aria-selected="false" aria-controls="demoCode" class="tab" id="tabPw" data-tab="pw" data-i18n="tabPw">Playwright (.spec.ts)</button>
+              </div>
+              <button type="button" class="btn copy-btn" id="copySampleBtn" data-i18n="copyBtn">2. Copy Output</button>
             </div>
-            <pre id="demoCode"></pre>
+            <pre id="demoCode" role="tabpanel" aria-labelledby="tabMd" tabindex="0"></pre>
           </div>
         </div>
       </section>
 
       <section class="grid3" aria-label="Core capabilities">
         <article class="card">
-          <h3 data-i18n="f1Title">3 Core Exports Up Front</h3>
-          <p data-i18n="f1Desc">Copy an AI Markdown bundle, copy a Playwright <code>.spec.ts</code> test, or push straight to <code>.reprosnap/latest/</code> via the local bridge in 1 click.</p>
+          <h3 data-i18n="f1Title">Core Exports + 1-Click Issues</h3>
+          <p data-i18n="f1Desc">Copy an AI Markdown bundle, Playwright .spec.ts test, push to the local bridge, or draft pre-filled GitHub &amp; Linear issues and ReproWeb Agent handoff in 1 click.</p>
         </article>
         <article class="card">
           <h3 data-i18n="f2Title">Zero-Leak Local Redaction</h3>
@@ -245,46 +302,46 @@
       <section id="compare" aria-labelledby="compareTitle" style="margin-bottom:44px;">
         <h2 id="compareTitle" class="section-title" data-i18n="compareTitle">ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools</h2>
         <p class="section-sub" data-i18n="compareSub">Built for teams and solo developers who cannot upload internal staging data or session tokens to third-party cloud bug portals.</p>
-        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);">
-          <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:left;">
+        <div class="compare-wrap" tabindex="0" role="region" aria-labelledby="compareTitle">
+          <table class="compare-table">
             <thead>
-              <tr style="border-bottom:1px solid var(--border-strong);background:var(--card-alt);">
-                <th style="padding:12px 14px;" data-i18n="cmpColCap">Capability</th>
-                <th style="padding:12px 14px;color:var(--accent2);" data-i18n="cmpColRs">ReproSnap (Local-First)</th>
-                <th style="padding:12px 14px;" data-i18n="cmpColCloud">Cloud Recorders (e.g. Jam.dev)</th>
-                <th style="padding:12px 14px;" data-i18n="cmpColManual">Manual F12 DevTools + HAR</th>
+              <tr>
+                <th data-i18n="cmpColCap">Capability</th>
+                <th style="color:var(--accent2);" data-i18n="cmpColRs">ReproSnap (Local-First)</th>
+                <th data-i18n="cmpColCloud">Cloud Recorders (e.g. Jam.dev)</th>
+                <th data-i18n="cmpColManual">Manual F12 DevTools + HAR</th>
               </tr>
             </thead>
             <tbody>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR1Cap">Data Residency</td>
-                <td style="padding:11px 14px;" data-i18n="cmpR1Rs">100% Local in Chrome (Zero cloud upload)</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR1Cloud">Uploaded to vendor cloud links</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR1Manual">Local, manual file handling</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR2Cap">Secret Redaction</td>
-                <td style="padding:11px 14px;" data-i18n="cmpR2Rs">Automatic local masking (JWT, Bearer, AWS/GitHub/OpenAI/Anthropic keys, emails)</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR2Cloud">Varies by plan / cloud settings</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR2Manual">None (HAR files leak raw tokens)</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR3Cap">AI Coding Agent Export</td>
-                <td style="padding:11px 14px;" data-i18n="cmpR3Rs">1-click Cursor / Claude Code Markdown + local repo bridge</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR3Cloud">Cloud AI summary / ticket link</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR3Manual">Manual copy-paste of logs</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR4Cap">Executable Playwright Spec</td>
-                <td style="padding:11px 14px;" data-i18n="cmpR4Rs">Deterministic semantic .spec.ts ($0 AI tokens)</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR4Cloud">Not default / paid AI add-on</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR4Manual">Manual test authoring</td>
+              <tr>
+                <td class="col-cap" data-i18n="cmpR1Cap">Data Residency</td>
+                <td class="col-rs" data-label="ReproSnap" data-i18n="cmpR1Rs">100% Local in Chrome (Zero cloud upload)</td>
+                <td class="col-muted" data-label="Cloud Recorders" data-i18n="cmpR1Cloud">Uploaded to vendor cloud links</td>
+                <td class="col-muted" data-label="Manual DevTools" data-i18n="cmpR1Manual">Local, manual file handling</td>
               </tr>
               <tr>
-                <td style="padding:11px 14px;font-weight:600;" data-i18n="cmpR5Cap">Permissions &amp; Cost</td>
-                <td style="padding:11px 14px;" data-i18n="cmpR5Rs">activeTab only (no &lt;all_urls&gt;) · Free MIT</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR5Cloud">Broad host access · Freemium/seat SaaS</td>
-                <td style="padding:11px 14px;color:var(--muted);" data-i18n="cmpR5Manual">Built-in · High reporter friction</td>
+                <td class="col-cap" data-i18n="cmpR2Cap">Secret Redaction</td>
+                <td class="col-rs" data-label="ReproSnap" data-i18n="cmpR2Rs">Automatic local masking (JWT, Bearer, AWS/GitHub/OpenAI/Anthropic keys, emails)</td>
+                <td class="col-muted" data-label="Cloud Recorders" data-i18n="cmpR2Cloud">Varies by plan / cloud settings</td>
+                <td class="col-muted" data-label="Manual DevTools" data-i18n="cmpR2Manual">None (HAR files leak raw tokens)</td>
+              </tr>
+              <tr>
+                <td class="col-cap" data-i18n="cmpR3Cap">AI Agent &amp; Issue Export</td>
+                <td class="col-rs" data-label="ReproSnap" data-i18n="cmpR3Rs">1-click Cursor / Claude Code Markdown + local bridge + GitHub/Linear draft + ReproWeb Agent</td>
+                <td class="col-muted" data-label="Cloud Recorders" data-i18n="cmpR3Cloud">Cloud AI summary / paid seat integrations</td>
+                <td class="col-muted" data-label="Manual DevTools" data-i18n="cmpR3Manual">Manual copy-paste of logs</td>
+              </tr>
+              <tr>
+                <td class="col-cap" data-i18n="cmpR4Cap">Executable Playwright Spec</td>
+                <td class="col-rs" data-label="ReproSnap" data-i18n="cmpR4Rs">Deterministic semantic .spec.ts ($0 AI tokens)</td>
+                <td class="col-muted" data-label="Cloud Recorders" data-i18n="cmpR4Cloud">Not default / paid AI add-on</td>
+                <td class="col-muted" data-label="Manual DevTools" data-i18n="cmpR4Manual">Manual test authoring</td>
+              </tr>
+              <tr>
+                <td class="col-cap" data-i18n="cmpR5Cap">Permissions &amp; Cost</td>
+                <td class="col-rs" data-label="ReproSnap" data-i18n="cmpR5Rs">activeTab only (no &lt;all_urls&gt;) · Free MIT</td>
+                <td class="col-muted" data-label="Cloud Recorders" data-i18n="cmpR5Cloud">Broad host access · Freemium/seat SaaS</td>
+                <td class="col-muted" data-label="Manual DevTools" data-i18n="cmpR5Manual">Built-in · High reporter friction</td>
               </tr>
             </tbody>
           </table>
@@ -295,22 +352,22 @@
         <h2 id="pricingTitle" class="section-title" data-i18n="pricingTitle">Simple, Honest Developer Pricing</h2>
         <p class="section-sub" data-i18n="pricingSub">Everything you need for local debugging is free forever and MIT open source.</p>
         <div class="pricing">
-          <article class="price-card">
+          <article class="price-card featured">
             <h3 data-i18n="freeName">Free · Local Unlimited (MIT)</h3>
             <div class="price">$0 <span data-i18n="freeUnit">/ forever</span></div>
             <ul>
               <li data-i18n="free1">Unlimited local bug captures &amp; 8+ secret pattern redaction</li>
               <li data-i18n="free2">1-click AI Markdown bundle &amp; executable Playwright .spec.ts</li>
               <li data-i18n="free3">Loopback 127.0.0.1 local bridge (Origin 403 &amp; 2 MiB 413 guard)</li>
-              <li data-i18n="free4">Offline HTML / JSON export &amp; pre-filled GitHub issue draft</li>
+              <li data-i18n="free4">Offline HTML / JSON export, pre-filled GitHub &amp; Linear issue drafts, and ReproWeb Agent handoff</li>
             </ul>
             <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn primary" data-i18n="ctaInstall">Install from Chrome Web Store (Free)</a>
           </article>
-          <article class="price-card featured">
+          <article class="price-card">
             <h3 data-i18n="proName">Pro / Team · Waitlist (Planned)</h3>
             <div class="price">$49 <span data-i18n="proUnit">one-time indie waitlist</span></div>
             <ul>
-              <li data-i18n="pro1">Planned: 1-click Linear &amp; Jira ticket sync</li>
+              <li data-i18n="pro1">Planned: Team Jira / Linear API auto-sync &amp; custom templates</li>
               <li data-i18n="pro2">Planned: Shared team repro archive &amp; CI regression runner</li>
               <li data-i18n="pro3">Planned: Remote MCP / A2A agent workflow integration</li>
             </ul>
@@ -329,6 +386,10 @@
           <details>
             <summary data-i18n="q2">Why only 3 permissions (activeTab, scripting, storage)?</summary>
             <p data-i18n="a2">ReproSnap avoids &lt;all_urls&gt; so it can never silently read tabs in the background. It only activates on the exact tab where you open the popup.</p>
+          </details>
+          <details>
+            <summary data-i18n="q4">Does generating Playwright .spec.ts cost any AI API tokens?</summary>
+            <p data-i18n="a4">No. ReproSnap builds deterministic semantic Playwright locators (getByTestId, getByRole, getByPlaceholder) locally at $0 AI token cost.</p>
           </details>
           <details>
             <summary data-i18n="q3">How is the optional local agent bridge secured?</summary>
@@ -358,7 +419,9 @@
         ctaDemo: "Try 10-Second Bug Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
+        m3Val: "30+ PASS",
         m3: "Automated tests + CI",
+        m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
         demoTitle: "Interactive Live Bug Simulator (Try in 2 Clicks)",
         demoSub: "Click Pay Now below to trigger a simulated 500 API failure + console error with sensitive tokens, then watch ReproSnap redact secrets and generate ready-to-paste output.",
@@ -369,10 +432,10 @@
         simResetBtn: "Reset Demo",
         tabMd: "AI Bug Report (.md)",
         tabPw: "Playwright (.spec.ts)",
-        copyBtn: "Copy Output",
+        copyBtn: "2. Copy Output",
         copiedBtn: "Copied ✓",
-        f1Title: "3 Core Exports Up Front",
-        f1Desc: "Copy an AI Markdown bundle, copy a Playwright .spec.ts test, or push straight to .reprosnap/latest/ via the local bridge in 1 click.",
+        f1Title: "Core Exports + 1-Click Issues",
+        f1Desc: "Copy an AI Markdown bundle, Playwright .spec.ts test, push to the local bridge, or draft pre-filled GitHub & Linear issues and ReproWeb Agent handoff in 1 click.",
         f2Title: "Zero-Leak Local Redaction",
         f2Desc: "Strips Bearer/Basic auth, JWTs, AWS/GitHub/OpenAI keys, OAuth hash tokens, and emails locally on your machine with zero network telemetry.",
         f3Title: "Deterministic Causal Chain",
@@ -391,9 +454,9 @@
         cmpR2Rs: "Automatic local masking (JWT, Bearer, AWS/GitHub/OpenAI/Anthropic keys, emails)",
         cmpR2Cloud: "Varies by plan / cloud settings",
         cmpR2Manual: "None (HAR files leak raw tokens)",
-        cmpR3Cap: "AI Coding Agent Export",
-        cmpR3Rs: "1-click Cursor / Claude Code Markdown + local repo bridge",
-        cmpR3Cloud: "Cloud AI summary / ticket link",
+        cmpR3Cap: "AI Agent & Issue Export",
+        cmpR3Rs: "1-click Cursor / Claude Code Markdown + local bridge + GitHub/Linear draft + ReproWeb Agent",
+        cmpR3Cloud: "Cloud AI summary / paid seat integrations",
         cmpR3Manual: "Manual copy-paste of logs",
         cmpR4Cap: "Executable Playwright Spec",
         cmpR4Rs: "Deterministic semantic .spec.ts ($0 AI tokens)",
@@ -410,10 +473,10 @@
         free1: "Unlimited local bug captures & 8+ secret pattern redaction",
         free2: "1-click AI Markdown bundle & executable Playwright .spec.ts",
         free3: "Loopback 127.0.0.1 local bridge (Origin 403 & 2 MiB 413 guard)",
-        free4: "Offline HTML / JSON export & pre-filled GitHub issue draft",
+        free4: "Offline HTML / JSON export, pre-filled GitHub & Linear issue drafts, and ReproWeb Agent handoff",
         proName: "Pro / Team · Waitlist (Planned)",
         proUnit: "one-time indie waitlist",
-        pro1: "Planned: 1-click Linear & Jira ticket sync",
+        pro1: "Planned: Team Jira / Linear API auto-sync & custom templates",
         pro2: "Planned: Shared team repro archive & CI regression runner",
         pro3: "Planned: Remote MCP / A2A agent workflow integration",
         ctaWaitlist: "Join Waitlist on GitHub",
@@ -422,6 +485,8 @@
         a1: "No. Everything runs 100% locally in Chrome with zero analytics. Bearer tokens, JWTs, API keys, and emails are redacted locally before export.",
         q2: "Why only 3 permissions (activeTab, scripting, storage)?",
         a2: "ReproSnap avoids <all_urls> so it can never silently read tabs in the background. It only activates on the exact tab where you open the popup.",
+        q4: "Does generating Playwright .spec.ts cost any AI API tokens?",
+        a4: "No. ReproSnap builds deterministic semantic Playwright locators (getByTestId, getByRole, getByPlaceholder) locally at $0 AI token cost.",
         q3: "How is the optional local agent bridge secured?",
         a3: "It binds exclusively to 127.0.0.1, rejects untrusted web origins with HTTP 403, caps payloads at 2 MiB (HTTP 413), and sets nosniff / no-store headers.",
         footPrivacy: "Privacy Policy",
@@ -439,8 +504,10 @@
         ctaDemo: "10초 라이브 버그 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
+        m3Val: "30+ 통과",
         m3: "자동 테스트 + CI 검증",
-        m4: "최소 권한 3종 (all_urls 미사용)",
+        m4Val: "최소 권한 3종",
+        m4: "activeTab · scripting · storage",
         demoTitle: "인터랙티브 라이브 버그 시뮬레이터 (2클릭 체험)",
         demoSub: "아래 결제 버튼을 눌러 500 API 실패와 콘솔 에러를 발생시켜 보세요. 민감 토큰이 로컬에서 즉시 마스킹되고 AI 프롬프트·Playwright 코드가 생성됩니다.",
         simAppTitle: "데모 결제 화면",
@@ -450,10 +517,10 @@
         simResetBtn: "초기화",
         tabMd: "AI 버그 리포트 (.md)",
         tabPw: "Playwright (.spec.ts)",
-        copyBtn: "결과 복사",
+        copyBtn: "2. 결과 복사",
         copiedBtn: "복사됨 ✓",
-        f1Title: "핵심 출력 3종 팝업 즉시 노출",
-        f1Desc: "AI 마크다운 복사, Playwright .spec.ts 복사, 로컬 에이전트 브릿지 전송을 메뉴 탐색 없이 1클릭으로 바로 실행합니다.",
+        f1Title: "핵심 출력 + 1클릭 이슈 초안",
+        f1Desc: "AI 마크다운·Playwright .spec.ts 복사, 로컬 브릿지 전송은 물론 GitHub·Linear 이슈 초안과 ReproWeb Agent 연계까지 1클릭으로 실행합니다.",
         f2Title: "Zero-Leak 로컬 자동 마스킹",
         f2Desc: "Bearer/Basic 인증, JWT, AWS·GitHub·OpenAI 키, OAuth 해시 토큰, 이메일을 외부 전송 없이 브라우저 내부에서 즉시 가립니다.",
         f3Title: "2.5초 인과 링 버퍼 (토큰 $0)",
@@ -472,9 +539,9 @@
         cmpR2Rs: "로컬 자동 마스킹 (JWT·Bearer·AWS/GitHub/OpenAI/Anthropic 키·이메일)",
         cmpR2Cloud: "요금제·클라우드 설정에 따라 상이",
         cmpR2Manual: "미지원 (HAR 파일에 원문 토큰 노출)",
-        cmpR3Cap: "AI 코딩 에이전트 연동",
-        cmpR3Rs: "Cursor·Claude Code 마크다운 1클릭 + 로컬 브릿지",
-        cmpR3Cloud: "클라우드 AI 요약 / 티켓 링크",
+        cmpR3Cap: "AI 에이전트 & 이슈 연동",
+        cmpR3Rs: "Cursor·Claude Code 마크다운 + 로컬 브릿지 + GitHub·Linear 초안 + ReproWeb Agent",
+        cmpR3Cloud: "클라우드 AI 요약 / 유료 좌석 연동",
         cmpR3Manual: "로그 수동 복사·붙여넣기",
         cmpR4Cap: "실행 가능한 Playwright 코드",
         cmpR4Rs: "결정론적 시맨틱 .spec.ts 생성 (AI 토큰 $0)",
@@ -491,10 +558,10 @@
         free1: "로컬 버그 캡처 무제한 & 8종+ 민감정보 자동 마스킹",
         free2: "1클릭 AI 마크다운 번들 & 실행 가능한 Playwright .spec.ts",
         free3: "127.0.0.1 로컬 브릿지 (Origin 403 · 2 MiB 413 보안 가드)",
-        free4: "오프라인 HTML/JSON 내보내기 & GitHub 이슈 초안 자동 생성",
+        free4: "오프라인 HTML/JSON 내보내기, GitHub·Linear 이슈 초안 & ReproWeb Agent 연계",
         proName: "Pro / Team · 대기자 모집 (예정)",
         proUnit: "인디 1회 결제 대기자",
-        pro1: "예정: Linear · Jira 1클릭 이슈 동기화",
+        pro1: "예정: 팀 Jira · Linear API 자동 동기화 & 커스텀 템플릿",
         pro2: "예정: 팀 공용 재현 아카이브 & CI 회귀 실행기",
         pro3: "예정: 원격 MCP / A2A 에이전트 워크플로우 연동",
         ctaWaitlist: "GitHub에서 대기자 등록",
@@ -503,6 +570,8 @@
         a1: "아니요. 100% 브라우저 로컬에서만 동작하며 분석 텔레메트리가 없습니다. JWT·Bearer 토큰·API 키·이메일은 내보내기 전 로컬에서 자동 마스킹됩니다.",
         q2: "왜 activeTab, scripting, storage 3개 권한만 쓰나요?",
         a2: "<all_urls> 광범위 권한을 쓰지 않아 백그라운드에서 탭을 몰래 읽을 수 없으며, 사용자가 팝업을 연 탭에서만 동작합니다.",
+        q4: "Playwright .spec.ts 생성에 AI API 토큰 비용이 드나요?",
+        a4: "아니요. ReproSnap은 결정론적 시맨틱 로케이터(getByTestId, getByRole, getByPlaceholder)를 로컬에서 직접 생성하므로 AI 토큰 비용이 $0입니다.",
         q3: "선택형 로컬 에이전트 브릿지는 안전한가요?",
         a3: "127.0.0.1 전용 바인딩, 비허용 웹 Origin HTTP 403 차단, 2 MiB 페이로드 상한(HTTP 413), nosniff/no-store 헤더가 자동 테스트로 잠겨 있습니다.",
         footPrivacy: "개인정보 처리방침",
@@ -520,7 +589,7 @@
         .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]");
     }
 
-    let lang = "en";
+    let lang = (() => { try { const s = localStorage.getItem("reprosnap.lang"); return s === "ko" ? "ko" : "en"; } catch { return "en"; } })();
     let currentTab = "md";
     let simState = { triggered: false, count: 0 };
 
@@ -602,9 +671,19 @@
         const key = el.getAttribute("data-i18n");
         if (dict[key]) el.textContent = dict[key];
       });
-      document.getElementById("langBtn").textContent = dict.langBtn;
+      document.querySelectorAll(".compare-table tbody tr").forEach((tr) => {
+        const cells = tr.querySelectorAll("td");
+        if (cells[1]) cells[1].setAttribute("data-label", dict.cmpColRs);
+        if (cells[2]) cells[2].setAttribute("data-label", dict.cmpColCloud);
+        if (cells[3]) cells[3].setAttribute("data-label", dict.cmpColManual);
+      });
+      const langBtn = document.getElementById("langBtn");
+      langBtn.textContent = dict.langBtn;
+      langBtn.setAttribute("aria-label", lang === "ko" ? "영어로 전환" : "Switch language to Korean");
       const isDark = document.documentElement.getAttribute("data-theme") !== "light";
-      document.getElementById("themeBtn").textContent = isDark ? (lang === "ko" ? "라이트" : "Light") : (lang === "ko" ? "다크" : "Dark");
+      const themeBtn = document.getElementById("themeBtn");
+      themeBtn.textContent = isDark ? (lang === "ko" ? "라이트" : "Light") : (lang === "ko" ? "다크" : "Dark");
+      themeBtn.setAttribute("aria-label", lang === "ko" ? "라이트/다크 테마 전환" : "Toggle light or dark theme");
       renderSim();
     }
 
@@ -622,6 +701,7 @@
           b.classList.toggle("active", active);
           b.setAttribute("aria-selected", String(active));
         });
+        document.getElementById("demoCode").setAttribute("aria-labelledby", btn.id);
         renderSim();
       });
     });
@@ -648,11 +728,20 @@
           btn.removeAttribute("data-copied");
         }, 1200);
       } catch {
+        const pre = document.getElementById("demoCode");
+        if (window.getSelection && document.createRange) {
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
         btn.textContent = "Ctrl+C";
       }
     });
     document.getElementById("langBtn").addEventListener("click", () => {
       lang = lang === "en" ? "ko" : "en";
+      try { localStorage.setItem("reprosnap.lang", lang); } catch {}
       applyI18n();
     });
     document.getElementById("themeBtn").addEventListener("click", () => {

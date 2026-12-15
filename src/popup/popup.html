@@ -27,7 +27,7 @@
       <input id="note" type="text" placeholder="What did you expect to happen?" />
     </div>
     <div class="primary-actions" role="group" aria-label="Primary export actions">
-      <button id="primaryBtn" class="primary" disabled>Copy bug report</button>
+      <button id="primaryBtn" class="primary" type="button" disabled>Copy bug report</button>
       <div id="coreExports" class="core-exports" hidden>
         <button id="copyPwBtn" class="secondary" type="button">Copy Playwright (.spec.ts)</button>
         <button id="sendAgentBtn" class="secondary" type="button">Send to local agent</button>
@@ -42,24 +42,30 @@
       <details id="more">
         <summary>More export &amp; issue options</summary>
         <div class="options">
-          <button id="copyAgentBtn" hidden>Copy page details</button>
+          <button id="copyAgentBtn" class="secondary" type="button" hidden>Copy page details</button>
           <div class="files">
-            <label class="check"><input id="incShot" type="checkbox" disabled /> Include unredacted screenshot in downloaded files</label>
+            <span class="opt-group-label">Offline files</span>
+            <label class="check"><input id="incShot" type="checkbox" disabled /> <span>Include screenshot in downloaded files <span class="caution-badge">unredacted</span></span></label>
             <section id="previewWrap" hidden><canvas id="previewCanvas" aria-label="Screenshot preview"></canvas></section>
             <div class="row">
-              <button id="htmlBtn" type="button">Download HTML</button>
-              <button id="downloadBtn" type="button">Download JSON</button>
+              <button id="htmlBtn" class="secondary" type="button">Download HTML</button>
+              <button id="downloadBtn" class="secondary" type="button">Download JSON</button>
             </div>
-            <button id="pwDownloadBtn" type="button">Download Playwright (.spec.ts)</button>
+            <button id="pwDownloadBtn" class="secondary" type="button">Download Playwright (.spec.ts)</button>
           </div>
-          <label for="ghRepo">GitHub repository for this report</label>
-          <input id="ghRepo" type="text" placeholder="owner/repo" />
-          <button id="openGhBtn" type="button">Draft issue with captured report</button>
-          <div class="row">
-            <button id="openLinearBtn" type="button">Draft Linear issue</button>
-            <button id="openReproWebBtn" type="button">Open in ReproWeb Agent ↗</button>
+          <div class="issue-group">
+            <span class="opt-group-label">Issues &amp; Web Agent</span>
+            <label for="ghRepo">GitHub repository for this report</label>
+            <input id="ghRepo" type="text" placeholder="owner/repo" />
+            <button id="openGhBtn" class="secondary" type="button">Draft GitHub issue</button>
+            <div id="issueRow" class="row">
+              <button id="openLinearBtn" class="secondary" type="button">Draft Linear issue</button>
+              <button id="openReproWebBtn" class="secondary" type="button" title="Copies auto-redacted report to clipboard and opens ReproWeb Agent">Copy &amp; open ReproWeb ↗</button>
+            </div>
           </div>
-          <button id="newReportBtn" type="button" hidden>Clear recording and start again</button>
+          <div id="resetSlot">
+            <button id="newReportBtn" class="danger-subtle" type="button" hidden>Clear recording and start again</button>
+          </div>
         </div>
       </details>
     </section>
