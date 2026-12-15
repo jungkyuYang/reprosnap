@@ -94,7 +94,10 @@
       --ok-bg:#f0fdf4; --ok-border:#16a34a; --ok-text:#166534; --focus:#2563eb;
     }
     *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-    html { scrollbar-gutter:stable; overflow-y:scroll; }
+    html { scrollbar-gutter:stable; overflow-y:scroll; scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
+    ::-webkit-scrollbar { width:8px; height:8px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:999px; border:2px solid transparent; background-clip:content-box; }
     body { min-height:100dvh; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
     html[lang="ko"] body { word-break:keep-all; }
     .skip-link {
@@ -188,7 +191,17 @@
     .price-card li::before { content:"✓ "; color:var(--accent2); font-weight:700; }
     .faq { max-width:820px; margin:0 auto 40px; display:grid; gap:10px; }
     .faq details { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; }
-    .faq summary { cursor:pointer; font-weight:700; font-size:14.5px; padding:4px 0; }
+    .faq summary {
+      list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px;
+      cursor:pointer; font-weight:700; font-size:14.5px; padding:4px 0;
+    }
+    .faq summary::-webkit-details-marker, .faq summary::marker { display:none; content:""; }
+    .faq summary::after {
+      content:""; width:16px; height:16px; flex:none;
+      background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/16px no-repeat;
+      transition:transform .18s cubic-bezier(.22,1,.36,1);
+    }
+    .faq details[open] > summary::after { transform:rotate(180deg); }
     .faq p { margin-top:8px; font-size:13.5px; color:var(--muted); }
     footer { text-align:center; color:var(--muted); font-size:12.5px; margin-top:40px; padding-top:20px; border-top:1px solid var(--border); }
     footer a { display:inline-flex; align-items:center; min-height:44px; padding:0 4px; color:var(--text); }
