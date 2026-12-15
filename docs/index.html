@@ -192,6 +192,15 @@
     .faq p { margin-top:8px; font-size:13.5px; color:var(--muted); }
     footer { text-align:center; color:var(--muted); font-size:12.5px; margin-top:40px; padding-top:20px; border-top:1px solid var(--border); }
     footer a { display:inline-flex; align-items:center; min-height:44px; padding:0 4px; color:var(--text); }
+    .landing-toast {
+      position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); z-index:999;
+      max-width:calc(100vw - 32px); padding:10px 18px; border-radius:999px;
+      background:var(--card); border:1px solid var(--accent); color:var(--text);
+      font-size:13.5px; font-weight:600; box-shadow:0 12px 28px rgba(0,0,0,.35);
+      transform:translate(-50%, 14px); opacity:0; pointer-events:none; cursor:pointer;
+      transition:transform .22s cubic-bezier(.22,1,.36,1), opacity .2s ease;
+    }
+    .landing-toast[data-open="true"] { transform:translate(-50%, 0); opacity:1; pointer-events:auto; }
     @media (max-width:640px) {
       .sim-app input { font-size:16px; }
       .tabs-bar { flex-direction:column; align-items:stretch; }
@@ -706,15 +715,39 @@
       });
     });
 
+    let toastTimer = null;
+    function showLandingToast(msg) {
+      let el = document.getElementById("landingToast");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "landingToast";
+        el.className = "landing-toast";
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-live", "polite");
+        el.addEventListener("click", () => { el.dataset.open = "false"; });
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.dataset.open = "true";
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.dataset.open = "false"; }, 2600);
+    }
+
     document.getElementById("simCrashBtn").addEventListener("click", () => {
       simState = { triggered: true, count: simState.count + 1 };
       renderSim();
+      showLandingToast(
+        lang === "ko"
+          ? "500 크래시 캡처 완료 · 민감 토큰 자동 마스킹됨"
+          : "500 crash captured · sensitive tokens redacted locally"
+      );
     });
     document.getElementById("simResetBtn").addEventListener("click", () => {
       document.getElementById("simEmail").value = "alex.dev@example.com";
       document.getElementById("simCoupon").value = "SAVE20";
       simState = { triggered: false, count: 0 };
       renderSim();
+      showLandingToast(lang === "ko" ? "시뮬레이터를 초기화했습니다." : "Demo reset.");
     });
     document.getElementById("copySampleBtn").addEventListener("click", async () => {
       const btn = document.getElementById("copySampleBtn");
@@ -723,6 +756,7 @@
         await navigator.clipboard.writeText(out);
         btn.textContent = I18N[lang].copiedBtn;
         btn.setAttribute("data-copied", "true");
+        showLandingToast(lang === "ko" ? "마스킹된 결과를 클립보드에 복사했습니다 ✓" : "Copied redacted output to clipboard ✓");
         setTimeout(() => {
           btn.textContent = I18N[lang].copyBtn;
           btn.removeAttribute("data-copied");
@@ -737,6 +771,7 @@
           sel.addRange(range);
         }
         btn.textContent = "Ctrl+C";
+        showLandingToast(lang === "ko" ? "Ctrl+C (⌘C)를 눌러 복사하세요." : "Press Ctrl+C (⌘C) to copy.");
       }
     });
     document.getElementById("langBtn").addEventListener("click", () => {
