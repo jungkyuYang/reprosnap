@@ -22,7 +22,7 @@
           "name": "ReproSnap",
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": "Chrome, Chromium, Edge, Brave",
-          "softwareVersion": "0.3.3",
+          "softwareVersion": "0.3.4",
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
           "url": "https://jungkyuyang.github.io/reprosnap/",
           "downloadUrl": "https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp"
@@ -249,7 +249,7 @@
       <nav aria-label="Primary navigation">
         <div class="logo"><span class="dot" aria-hidden="true"></span> ReproSnap</div>
         <div class="nav-controls">
-          <span class="pill" data-i18n="pill">v0.3.3 · 100% Local-First · $0 AI Cost</span>
+          <span class="pill" data-i18n="pill">v0.3.4 · 100% Local-First · $0 AI Cost</span>
           <button type="button" id="langBtn" class="ctrl-btn" aria-label="Switch language">한국어</button>
           <button type="button" id="themeBtn" class="ctrl-btn" aria-label="Toggle light or dark theme">Light</button>
         </div>
@@ -433,7 +433,7 @@
     const I18N = {
       en: {
         skip: "Skip to main content",
-        pill: "v0.3.3 · 100% Local-First · $0 AI Cost",
+        pill: "v0.3.4 · 100% Local-First · $0 AI Cost",
         langBtn: "한국어",
         heroTitle: "Turn any browser crash into a Playwright test in 1 click.",
         heroDesc: "Capture console errors, failed fetch/XHR payloads, and click trails locally — automatically redacting JWTs, Bearer tokens, and emails before anything leaves your tab.",
@@ -518,7 +518,7 @@
       },
       ko: {
         skip: "본문 바로가기",
-        pill: "v0.3.3 · 100% 로컬 처리 · AI 토큰 $0",
+        pill: "v0.3.4 · 100% 로컬 처리 · AI 토큰 $0",
         langBtn: "EN",
         heroTitle: "브라우저 버그를 1클릭으로 Playwright 테스트와 AI 리포트로.",
         heroDesc: "콘솔 에러, 실패한 fetch/XHR 응답, 클릭 흐름을 100% 로컬에서 수집하고 JWT·Bearer 토큰·이메일을 자동 마스킹해 즉시 복사합니다.",
@@ -628,7 +628,7 @@
       const safeEmail = redact(email);
 
       const md = [
-        `# Bug Reproduction Bundle (ReproSnap v0.3.3${simState.triggered ? ` · Live Sim #${simState.count}` : ""})`,
+        `# Bug Reproduction Bundle (ReproSnap v0.3.4${simState.triggered ? ` · Live Sim #${simState.count}` : ""})`,
         ``,
         `- **URL**: ${safeUrl}`,
         `- **Trigger Chain (2.5s Ring Buffer)**: Click "Pay Now" -> POST /api/v1/checkout -> 500 (142ms) -> TypeError`,
