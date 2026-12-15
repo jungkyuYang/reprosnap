@@ -156,7 +156,14 @@ html, textarea { scrollbar-width: thin; scrollbar-color: var(--border-strong) tr
 .files { display: grid; gap: 8px; padding: 8px 0 10px; border-block: 1px solid var(--border); }
 .issue-group { display: grid; gap: 8px; }
 .check { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 2px; font-size: 12.5px; line-height: 1.35; }
-.check input { width: auto; min-height: auto; margin-top: 2px; }
+.check input {
+  appearance: none; -webkit-appearance: none; width: 16px; height: 16px; min-width: 16px; min-height: 16px;
+  margin: 2px 0 0; border: 1.5px solid var(--border-strong); border-radius: 4px; background: var(--surface); cursor: pointer;
+}
+.check input:checked {
+  border-color: var(--primary);
+  background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/11px no-repeat;
+}
 .caution-badge {
   display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
   background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
