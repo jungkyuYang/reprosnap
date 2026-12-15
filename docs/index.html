@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>ReproSnap — 1-Click Browser Bug to Claude Code / Cursor &amp; Playwright Repro</title>
-  <meta name="description" content="100% local-first Chrome MV3 extension (17 KB, 0 runtime deps). Capture console errors, failed fetch/XHR payloads, and click trails with automatic secret redaction and $0 AI token cost." />
+  <meta name="description" content="100% local-first Chrome MV3 extension (< 25 KB, 0 runtime deps). Capture console errors, failed fetch/XHR payloads, and click trails with automatic secret redaction and $0 AI token cost." />
   <link rel="canonical" href="https://jungkyuyang.github.io/reprosnap/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="ReproSnap — 1-Click Browser Bug to AI Agent & Playwright Repro" />
@@ -207,9 +207,9 @@
     footer a { display:inline-flex; align-items:center; min-height:44px; padding:0 4px; color:var(--text); }
     .landing-toast {
       position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); z-index:999;
-      max-width:calc(100vw - 32px); padding:10px 18px; border-radius:999px;
+      width:max-content; max-width:min(420px, calc(100vw - 24px)); padding:11px 16px; border-radius:12px;
       background:var(--card); border:1px solid var(--accent); color:var(--text);
-      font-size:13.5px; font-weight:600; box-shadow:0 12px 28px rgba(0,0,0,.35);
+      font-size:13.5px; font-weight:600; line-height:1.4; text-align:center; box-shadow:0 12px 28px rgba(0,0,0,.35);
       transform:translate(-50%, 14px); opacity:0; pointer-events:none; cursor:pointer;
       transition:transform .22s cubic-bezier(.22,1,.36,1), opacity .2s ease;
     }
@@ -267,7 +267,7 @@
       </section>
 
       <section class="trust-strip" aria-label="Verified engineering metrics">
-        <div class="metric"><strong>17 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
+        <div class="metric"><strong>&lt; 25 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
         <div class="metric"><strong data-i18n="m3Val">30+ PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
