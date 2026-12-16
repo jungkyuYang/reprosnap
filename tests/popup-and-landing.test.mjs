@@ -52,3 +52,16 @@ test("landing page includes SEO/JSON-LD, skip-link, theme/language toggles, and 
   assert.equal(fs.existsSync(path.join(root, "docs/robots.txt")), true, "docs/robots.txt must exist");
   assert.equal(fs.existsSync(path.join(root, "docs/sitemap.xml")), true, "docs/sitemap.xml must exist");
 });
+
+test("landing page version metadata, pills, simulator header, and README stay synced with manifest.json", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  const ver = manifest.version;
+  assert.ok(ver, "manifest.json version must exist");
+  assert.match(landingHtml, new RegExp(`"softwareVersion":\\s*"${ver.replaceAll(".", "\\.")}"`));
+  assert.ok(landingHtml.includes(`v${ver} · 100% Local-First`), "EN pill must match manifest version");
+  assert.ok(landingHtml.includes(`v${ver} · 100% 로컬 처리`), "KO pill must match manifest version");
+  assert.ok(landingHtml.includes(`ReproSnap v${ver}`), "simulator output header must match manifest version");
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  assert.ok(readme.includes(`Install%20v${ver}`), "README CWS badge must match manifest version");
+  assert.ok(readme.includes(`\`v${ver}\``), "README live version row must match manifest version");
+});
