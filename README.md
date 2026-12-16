@@ -1,9 +1,9 @@
 # ReproSnap — One-Click Bug Capture to AI Agent & Playwright Repro
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.5-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.6-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
 [![CI](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml/badge.svg)](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml)
 [![Live Landing](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-1e293b?style=for-the-badge)](https://jungkyuyang.github.io/reprosnap/)
-[![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(25.0%20KiB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
+[![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(47.2%20KiB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](./package.json)
 
 **ReproSnap** is a 100% local-first Chrome Manifest V3 extension that captures console errors, failed `fetch`/`XMLHttpRequest` payloads (`4xx`/`5xx`), and sanitized DOM click trails with **$0 AI API token cost**, exporting:
@@ -42,7 +42,7 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 ## Engineering Highlights (Verified)
 | Dimension | Measured Implementation |
 |---|---|
-| **Release & Live** | Chrome Web Store live **`v0.3.5`** (**25.0 KiB** zip / 29.78 KiB CWS, 0 runtime npm dependencies) |
+| **Release & Live** | Chrome Web Store **`v0.3.6`** submitted for review (**47.2 KiB** zip, 0 runtime npm dependencies) |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
 | **Automated Verification** | `npm test` **34 / 34 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
@@ -57,5 +57,5 @@ node bin/reprosnap-bridge.mjs
 ## Run Automated Tests & Package for CWS
 ```bash
 npm test      # 28+ tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, Pages sync
-npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.5.zip
+npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.6.zip
 ```
