@@ -51,6 +51,14 @@ test("landing page includes SEO/JSON-LD, skip-link, theme/language toggles, and 
   assert.equal(docsIndexHtml, landingHtml, "docs/index.html (GitHub Pages) must stay synced with landing/index.html");
   assert.equal(fs.existsSync(path.join(root, "docs/robots.txt")), true, "docs/robots.txt must exist");
   assert.equal(fs.existsSync(path.join(root, "docs/sitemap.xml")), true, "docs/sitemap.xml must exist");
+  assert.match(landingHtml, /<link rel="icon" type="image\/svg\+xml" href="assets\/icon\.svg"/);
+  assert.match(landingHtml, /property="og:image" content="https:\/\/jungkyuyang\.github\.io\/reprosnap\/assets\/og-card\.png"/);
+  assert.equal(fs.existsSync(path.join(root, "docs/assets/icon.svg")), true, "docs/assets/icon.svg must exist");
+  assert.equal(fs.existsSync(path.join(root, "docs/assets/og-card.png")), true, "docs/assets/og-card.png must exist");
+  assert.equal(fs.existsSync(path.join(root, "assets/icon-32.png")), true, "assets/icon-32.png HiDPI icon must exist");
+  assert.equal(fs.existsSync(path.join(root, "assets/action-24.png")), true, "assets/action-24.png toolbar fork must exist");
+  assert.equal(fs.existsSync(path.join(root, "assets/action-32.png")), true, "assets/action-32.png toolbar fork must exist");
+  assert.equal(fs.existsSync(path.join(root, "docs/BRAND-IDENTITY.md")), true, "docs/BRAND-IDENTITY.md brand spec must exist");
 });
 
 test("landing page version metadata, pills, simulator header, and README stay synced with manifest.json", () => {

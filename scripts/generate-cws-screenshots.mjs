@@ -37,12 +37,12 @@ try {
   const showcasePage = await ctx.newPage();
   await showcasePage.setContent(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
-      body { margin:0; width:1280px; height:800px; display:grid; grid-template-columns:1fr 436px; align-items:center; gap:52px; padding:64px 80px; box-sizing:border-box; background: radial-gradient(circle at 18% 20%, #1e293b 0%, #0b1120 68%); color:#f8fafc; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
-      .copy h1 { font-size:46px; line-height:1.12; margin:0 0 18px; letter-spacing:-0.02em; }
-      .copy p { font-size:20px; line-height:1.5; color:#cbd5e1; margin:0 0 28px; }
+      body { margin:0; width:1280px; height:800px; display:grid; grid-template-columns:1fr 436px; align-items:center; gap:52px; padding:64px 80px; box-sizing:border-box; background: radial-gradient(circle at 18% 20%, #1d2232 0%, #0b0e16 58%, #06070c 100%); color:#f8fafc; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+      .copy h1 { font-size:46px; line-height:1.12; margin:0 0 18px; letter-spacing:-0.03em; }
+      .copy p { font-size:20px; line-height:1.5; color:#b6c0d1; margin:0 0 28px; }
       .pills { display:flex; flex-wrap:wrap; gap:10px; }
-      .pill { padding:8px 14px; border-radius:999px; background:rgba(56,189,248,.14); border:1px solid rgba(56,189,248,.35); color:#7dd3fc; font-size:14px; font-weight:600; }
-      .frame { background:#0f172a; border:1px solid rgba(148,163,184,.28); border-radius:18px; padding:12px; box-shadow:0 28px 70px rgba(0,0,0,.55); }
+      .pill { padding:8px 14px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid rgba(148,163,184,.3); color:#e2e8f0; font-size:14px; font-weight:600; }
+      .frame { background:#0e121b; border:1px solid rgba(255,255,255,.14); border-radius:18px; padding:12px; box-shadow:0 28px 70px rgba(0,0,0,.65); }
       .frame iframe { width:408px; height:490px; border:0; border-radius:12px; background:#ffffff; display:block; }
     </style></head><body>
       <div class="copy">
@@ -81,7 +81,7 @@ try {
       const chips = doc.getElementById("countChips");
       if (chips) {
         chips.innerHTML =
-          '<span class="chip is-error">1 error</span><span class="chip is-error">1 failed API</span><span class="chip">3 steps</span>';
+          '<span class="chip alert">1 error</span><span class="chip alert">1 failed API</span><span class="chip">3 steps</span>';
       }
       show("noteField");
       show("coreExports");

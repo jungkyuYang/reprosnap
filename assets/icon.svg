@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <!-- Continuous-curvature superellipse squircle (n=5, 112x112 centered inside 128x128 for CWS optical padding) -->
+    <path id="rsSquircle" d="M64 8C98 8 108.5 8 114.2 13.8C120 19.5 120 30 120 64C120 98 120 108.5 114.2 114.2C108.5 120 98 120 64 120C30 120 19.5 120 13.8 114.2C8 108.5 8 98 8 64C8 30 8 19.5 13.8 13.8C19.5 8 30 8 64 8Z"/>
+    <linearGradient id="rsBase" x1="64" y1="8" x2="64" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#222634"/>
+      <stop offset="45%" stop-color="#11141D"/>
+      <stop offset="100%" stop-color="#07080D"/>
+    </linearGradient>
+    <linearGradient id="rsRim" x1="64" y1="8" x2="64" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.44"/>
+      <stop offset="32%" stop-color="#94A3B8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.6"/>
+    </linearGradient>
+    <radialGradient id="rsWell" cx="64" cy="68" r="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#040509"/>
+      <stop offset="78%" stop-color="#0A0D14"/>
+      <stop offset="100%" stop-color="#1E2433"/>
+    </radialGradient>
+    <linearGradient id="rsMetal" x1="30" y1="24" x2="98" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#D7DEE9"/>
+      <stop offset="100%" stop-color="#7B879B"/>
+    </linearGradient>
+    <radialGradient id="rsJewel" cx="59" cy="58" r="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9E99"/>
+      <stop offset="32%" stop-color="#FF453A"/>
+      <stop offset="78%" stop-color="#D70015"/>
+      <stop offset="100%" stop-color="#7A000C"/>
+    </radialGradient>
+    <filter id="rsRingShadow" x="16" y="16" width="96" height="98" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="3.2" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+    <filter id="rsCoreGlow" x="38" y="38" width="52" height="52" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0" stdDeviation="4.2" flood-color="#FF3B30" flood-opacity="0.52"/>
+    </filter>
+  </defs>
+
+  <!-- Anodized obsidian superellipse housing -->
+  <use href="#rsSquircle" fill="url(#rsBase)"/>
+  <use href="#rsSquircle" stroke="url(#rsRim)" stroke-width="1.6"/>
+
+  <!-- Recessed machined optical lens barrel -->
+  <circle cx="64" cy="64" r="41" fill="url(#rsWell)" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+
+  <!-- Precision N/E/S/W optical calibration ticks -->
+  <g stroke="#94A3B8" stroke-opacity="0.46" stroke-width="2" stroke-linecap="round">
+    <line x1="64" y1="15.5" x2="64" y2="19.5"/>
+    <line x1="112.5" y1="64" x2="108.5" y2="64"/>
+    <line x1="64" y1="112.5" x2="64" y2="108.5"/>
+    <line x1="15.5" y1="64" x2="19.5" y2="64"/>
+  </g>
+
+  <!-- Sculpted titanium 280-deg rewind-shutter ring -->
+  <g filter="url(#rsRingShadow)">
+    <path d="M40.8 40.8C46.8 34.8 55 31 64 31C82.2 31 97 45.8 97 64C97 82.2 82.2 97 64 97C48.3 97 35.1 86 31.8 71.3L42.3 69C44.5 78.8 53.4 86.2 64 86.2C76.3 86.2 86.2 76.3 86.2 64C86.2 51.7 76.3 41.8 64 41.8C58 41.8 52.6 44.2 48.6 48.1L54.5 54L34.5 56L36.5 36L40.8 40.8Z" fill="url(#rsMetal)"/>
+  </g>
+
+  <!-- Recessed Signal Vermilion capture jewel with glass specular crescent -->
+  <circle cx="64" cy="64" r="14.5" fill="#06070B"/>
+  <g filter="url(#rsCoreGlow)">
+    <circle cx="64" cy="64" r="11.8" fill="url(#rsJewel)"/>
+  </g>
+  <path d="M57.8 59.2C59.2 56.6 62.2 55.2 65.4 55.7" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2.1" stroke-linecap="round"/>
+</svg>

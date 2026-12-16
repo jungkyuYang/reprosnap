@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+  <!-- Dedicated Chrome Toolbar micro-legibility fork (16px / 24px / 32px action.default_icon) -->
+  <rect x="0.5" y="0.5" width="15" height="15" rx="4" fill="#12151F" stroke="#94A3B8" stroke-opacity="0.38" stroke-width="0.7"/>
+  <!-- High-contrast bold titanium rewind-shutter arc -->
+  <path d="M4.8 4.8A4.6 4.6 0 1 1 3.7 9.5" stroke="#F8FAFC" stroke-width="1.85" stroke-linecap="round"/>
+  <path d="M3.1 3.2L4.2 6.3L7.1 5.2Z" fill="#FFFFFF"/>
+  <!-- High-contrast Signal Vermilion capture core -->
+  <circle cx="8" cy="8" r="2.35" fill="#FF453A"/>
+</svg>

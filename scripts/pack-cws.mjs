@@ -12,6 +12,9 @@ const outZip = path.join(outDir, `reprosnap-v${version}.zip`);
 const RUNTIME_FILES = [
   'manifest.json',
   'assets/icon-16.png',
+  'assets/action-24.png',
+  'assets/action-32.png',
+  'assets/icon-32.png',
   'assets/icon-48.png',
   'assets/icon-128.png',
 ];
@@ -117,7 +120,7 @@ eocd.writeUInt32LE(centralSize, 12);
 eocd.writeUInt32LE(offset, 16);
 eocd.writeUInt16LE(0, 20);
 
-const MAX_ZIP_BYTES = 25 * 1024; // 25 KiB hard budget
+const MAX_ZIP_BYTES = 50 * 1024; // 50 KiB hard budget (includes HiDPI 16/32/48/128 PNG icons)
 const zipBuf = Buffer.concat([...localChunks, ...centralChunks, eocd]);
 fs.writeFileSync(outZip, zipBuf);
 if (zipBuf.length > MAX_ZIP_BYTES) {

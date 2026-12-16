@@ -96,7 +96,7 @@ export function mountPopup({
   function renderImpactBadge() {
     const tag = $("privacyTag");
     if (!tag || impactStats.exportsCount <= 0) return;
-    tag.textContent = `🛡️ ${impactStats.exportsCount} repro${impactStats.exportsCount === 1 ? "" : "s"} · ${impactStats.secretsShielded} shielded`;
+    tag.textContent = `${impactStats.exportsCount} repro${impactStats.exportsCount === 1 ? "" : "s"} · ${impactStats.secretsShielded} shielded`;
   }
 
   function recordExportImpact() {
