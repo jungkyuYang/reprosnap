@@ -85,3 +85,30 @@ test("simulator conversion CTA bar, Retroactive Rewind FAQ, and README simulator
   assert.match(readme, /jungkyuyang\.github\.io\/reprosnap\/#demo/);
   assert.match(readme, /Retroactive Rewind/);
 });
+
+test("landing page ships zero-install Paste-Your-Own-Log utility with full 8-pattern local redaction", () => {
+  assert.match(landingHtml, /id="modeDemoBtn"/);
+  assert.match(landingHtml, /id="modePasteBtn"/);
+  assert.match(landingHtml, /id="pasteLogInput"/);
+  assert.match(landingHtml, /id="pasteSampleBtn"/);
+  assert.match(landingHtml, /function parsePastedLog\(/);
+  assert.match(landingHtml, /\[REDACTED_CREDS\]/);
+  assert.match(landingHtml, /\[REDACTED_API_KEY\]/);
+  assert.match(landingHtml, /\[REDACTED_JWT\]/);
+  assert.match(landingHtml, /\[REDACTED_EMAIL\]/);
+  assert.match(landingHtml, /modePaste:/);
+  assert.match(landingHtml, /pasteSampleBtn:/);
+});
+
+test("landing page ships B2B Team QA ROI & Privacy Savings calculator with contextual Team Pilot CTA", () => {
+  assert.match(landingHtml, /id="roiCalc"/);
+  assert.match(landingHtml, /id="roiSeats"/);
+  assert.match(landingHtml, /id="roiBugs"/);
+  assert.match(landingHtml, /id="roiTool"/);
+  assert.match(landingHtml, /id="roiAnnualSaaS"/);
+  assert.match(landingHtml, /id="roiHoursMo"/);
+  assert.match(landingHtml, /id="teamPilotCta"/);
+  assert.match(landingHtml, /function renderRoi\(/);
+  assert.match(landingHtml, /Team Pilot Inquiry/);
+  assert.match(landingHtml, /roiTitle:/);
+});

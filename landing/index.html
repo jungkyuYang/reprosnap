@@ -158,14 +158,46 @@
     .demo { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:48px; }
     .demo h2 { font-size:20px; margin-bottom:4px; }
     .demo-sub { font-size:13.5px; color:var(--muted); margin-bottom:16px; }
-    .sim-grid { display:grid; grid-template-columns:minmax(0,300px) minmax(0,1fr); gap:16px; align-items:start; }
+    .sim-grid { display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:16px; align-items:start; }
     @media (max-width:820px) { .sim-grid { grid-template-columns:minmax(0,1fr); } }
+    .mode-switch { display:inline-flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; background:var(--card-alt); border:1px solid var(--border); border-radius:10px; padding:4px; }
+    .mode-btn {
+      min-height:40px; padding:7px 13px; border-radius:7px; font-size:13px; font-weight:700;
+      border:0; background:transparent; color:var(--muted); cursor:pointer;
+      transition:background .12s ease, color .12s ease;
+    }
+    .mode-btn.active { background:var(--accent); color:var(--primary-fg); }
     .sim-app { background:var(--card-alt); border:1px solid var(--border); border-radius:11px; padding:16px; display:grid; gap:10px; }
     .sim-app label { font-size:12.5px; color:var(--muted); display:grid; gap:4px; }
-    .sim-app input {
+    .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select {
       width:100%; min-height:44px; padding:8px 10px; border-radius:8px; font-size:14px;
       border:1px solid var(--border-strong); background:var(--card); color:var(--text);
+      font-family:inherit;
     }
+    .sim-app textarea {
+      min-height:138px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      font-size:12.5px; line-height:1.45;
+    }
+    .roi-panel {
+      background:var(--card); border:1px solid var(--border-strong); border-radius:14px;
+      padding:20px; margin:0 auto 24px;
+    }
+    .roi-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+    .roi-head h3 { font-size:18px; margin-bottom:4px; }
+    .roi-head p { font-size:13.5px; color:var(--muted); }
+    .roi-inputs { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:16px; }
+    .roi-inputs label { display:grid; gap:5px; font-size:12.5px; font-weight:600; color:var(--muted); }
+    .roi-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:14px; }
+    .roi-stat { background:var(--card-alt); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+    .roi-stat strong { display:block; font-size:22px; color:var(--accent2); line-height:1.2; }
+    .roi-stat span { font-size:12px; color:var(--muted); }
+    .roi-cta-bar {
+      display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      padding-top:12px; border-top:1px solid var(--border);
+    }
+    .roi-cta-bar p { font-size:13px; color:var(--muted); margin:0; flex:1 1 260px; }
+    .roi-cta-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .hidden { display:none !important; }
     .sim-log { font-size:12px; padding:10px; border-radius:8px; background:var(--card); border:1px solid var(--border); color:var(--muted); display:grid; gap:4px; overflow-wrap:anywhere; }
     .sim-log strong { color:var(--text); }
     .sim-out { min-width:0; }
@@ -235,7 +267,8 @@
     }
     .landing-toast[data-open="true"] { transform:translate(-50%, 0); opacity:1; pointer-events:auto; }
     @media (max-width:640px) {
-      .sim-app input { font-size:16px; }
+      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select { font-size:16px; }
+      .mode-switch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:100%; }
       .tabs-bar { flex-direction:column; align-items:stretch; }
       .tabs { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
       .copy-btn { width:100%; }
@@ -310,16 +343,21 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">35/35 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">37/37 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
       <section id="demo" class="demo" aria-labelledby="demoTitle">
-        <h2 id="demoTitle" data-i18n="demoTitle">Interactive Live Bug Simulator (Try in 2 Clicks)</h2>
-        <p class="demo-sub" data-i18n="demoSub">Click Pay Now below to trigger a simulated 500 API failure + console error with sensitive tokens, then watch ReproSnap redact secrets and generate ready-to-paste output.</p>
+        <h2 id="demoTitle" data-i18n="demoTitle">Interactive Live Bug Simulator &amp; Free Log Redactor</h2>
+        <p class="demo-sub" data-i18n="demoSub">Trigger a simulated 500 crash or paste your own raw console/fetch/cURL log below — ReproSnap redacts 8+ secret types locally (0 network calls) and builds ready-to-paste AI &amp; Playwright output.</p>
+
+        <div class="mode-switch" role="tablist" aria-label="Simulator mode">
+          <button type="button" role="tab" aria-selected="true" id="modeDemoBtn" class="mode-btn active" data-mode="demo" data-i18n="modeDemo">1. 2-Click Crash Demo</button>
+          <button type="button" role="tab" aria-selected="false" id="modePasteBtn" class="mode-btn" data-mode="paste" data-i18n="modePaste">2. Paste Your Own Log / cURL</button>
+        </div>
 
         <div class="sim-grid">
-          <div class="sim-app" aria-label="Simulated checkout app">
+          <div class="sim-app" id="demoModePanel" aria-label="Simulated checkout app">
             <strong style="font-size:14px;" data-i18n="simAppTitle">Demo Checkout Page</strong>
             <label>
               <span data-i18n="simEmailLabel">Customer Email (redacted automatically)</span>
@@ -334,6 +372,17 @@
             <div class="sim-log" id="simStatus" role="status" aria-live="polite"></div>
           </div>
 
+          <div class="sim-app hidden" id="pasteModePanel" aria-label="Paste your own raw log or cURL">
+            <strong style="font-size:14px;" data-i18n="pasteTitle">100% Local Log Redactor &amp; Repro Builder</strong>
+            <label>
+              <span data-i18n="pasteLabel">Paste raw console error, cURL, fetch/XHR log, or JSON payload</span>
+              <textarea id="pasteLogInput" spellcheck="false" placeholder="POST https://api.example.com/v1/orders?token=secret123&#10;Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...&#10;TypeError: Cannot read properties of undefined"></textarea>
+            </label>
+            <button type="button" class="btn primary" id="pasteSampleBtn" data-i18n="pasteSampleBtn">Load Realistic Leak Sample</button>
+            <button type="button" class="btn" id="pasteClearBtn" data-i18n="pasteClearBtn">Clear Input</button>
+            <div class="sim-log" id="pasteStatus" role="status" aria-live="polite"></div>
+          </div>
+
           <div class="sim-out">
             <div class="tabs-bar">
               <div class="tabs" role="tablist" aria-label="Export output format">
@@ -345,7 +394,7 @@
             <div id="simStatsPill" class="sim-stats-pill" aria-live="polite" style="font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-border);border-radius:8px;padding:6px 10px;font-weight:600;"></div>
             <pre id="demoCode" role="tabpanel" aria-labelledby="tabMd" tabindex="0"></pre>
             <div id="simNextStep" class="sim-next-step">
-              <p data-i18n="simNextPrompt">Like the output? Capture bugs on your own tabs with zero cloud upload.</p>
+              <p id="simNextPromptText" data-i18n="simNextPrompt">Like the output? Capture bugs on your own tabs with zero cloud upload.</p>
               <div class="sim-next-actions">
                 <a id="simInstallCta" href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn primary" data-i18n="simInstallCta">3. Install Free in Chrome (v0.3.6)</a>
                 <a id="simStarCta" href="https://github.com/jungkyuYang/reprosnap" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="simStarCta">Star on GitHub</a>
@@ -422,6 +471,55 @@
       <section id="pricing" aria-labelledby="pricingTitle">
         <h2 id="pricingTitle" class="section-title" data-i18n="pricingTitle">Simple, Honest Developer Pricing</h2>
         <p class="section-sub" data-i18n="pricingSub">Everything you need for local debugging is free forever and MIT open source.</p>
+
+        <div id="roiCalc" class="roi-panel" aria-labelledby="roiTitle">
+          <div class="roi-head">
+            <div>
+              <h3 id="roiTitle" data-i18n="roiTitle">Team QA Cost &amp; Privacy Savings Calculator</h3>
+              <p data-i18n="roiSub">Estimate annual SaaS fees and engineering triage hours saved by switching from cloud bug recorders or manual HAR files.</p>
+            </div>
+          </div>
+          <div class="roi-inputs">
+            <label>
+              <span data-i18n="roiSeatsLabel">Team seats (Devs + QA + PM)</span>
+              <input id="roiSeats" type="number" min="1" max="200" step="1" value="8" />
+            </label>
+            <label>
+              <span data-i18n="roiBugsLabel">Browser bugs triaged / week</span>
+              <input id="roiBugs" type="number" min="1" max="200" step="1" value="20" />
+            </label>
+            <label>
+              <span data-i18n="roiToolLabel">Current bug workflow</span>
+              <select id="roiTool">
+                <option value="jam" data-i18n="roiOptJam">Jam.dev Team (~$14/seat/mo)</option>
+                <option value="marker" data-i18n="roiOptMarker">Marker.io Team (~$149/mo flat)</option>
+                <option value="manual" data-i18n="roiOptManual">Manual F12 DevTools + HAR ($0 SaaS)</option>
+              </select>
+            </label>
+          </div>
+          <div class="roi-metrics" aria-live="polite">
+            <div class="roi-stat">
+              <strong id="roiAnnualSaaS">$1,344 / yr</strong>
+              <span data-i18n="roiStatSaaS">Cloud SaaS seat cost saved vs Free MIT</span>
+            </div>
+            <div class="roi-stat">
+              <strong id="roiHoursMo">15.2 hrs / mo</strong>
+              <span data-i18n="roiStatHours">Repro triage time reclaimed (~10.5 min/bug)</span>
+            </div>
+            <div class="roi-stat">
+              <strong id="roiAnnualValue">$12,288 / yr</strong>
+              <span data-i18n="roiStatValue">Est. total team savings (at $60/hr eng time)</span>
+            </div>
+          </div>
+          <div class="roi-cta-bar">
+            <p id="roiSummaryText"></p>
+            <div class="roi-cta-actions">
+              <a id="teamPilotCta" href="https://github.com/jungkyuYang/reprosnap/issues/new?title=Team+Pilot+Request" target="_blank" rel="noopener noreferrer" class="btn primary" data-i18n="roiPilotBtn">Request Team Pilot Quote</a>
+              <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="roiFreeBtn">Start Free Today</a>
+            </div>
+          </div>
+        </div>
+
         <div class="pricing">
           <article class="price-card featured">
             <h3 data-i18n="freeName">Free · Local Unlimited (MIT)</h3>
@@ -435,14 +533,14 @@
             <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn primary" data-i18n="ctaInstall">Install from Chrome Web Store (Free)</a>
           </article>
           <article class="price-card">
-            <h3 data-i18n="proName">Pro / Team · Waitlist (Planned)</h3>
-            <div class="price">$49 <span data-i18n="proUnit">one-time indie waitlist</span></div>
+            <h3 data-i18n="proName">Team Pilot · Flat Pricing (Waitlist)</h3>
+            <div class="price">$49 <span data-i18n="proUnit">/ mo flat (up to 15 seats · planned)</span></div>
             <ul>
-              <li data-i18n="pro1">Planned: Team Jira / Linear API auto-sync &amp; custom templates</li>
-              <li data-i18n="pro2">Planned: Shared team repro archive &amp; CI regression runner</li>
-              <li data-i18n="pro3">Planned: Remote MCP / A2A agent workflow integration</li>
+              <li data-i18n="pro1">Planned: Team Jira / Linear API auto-sync &amp; custom redaction policies</li>
+              <li data-i18n="pro2">Planned: Shared self-hosted / local repro archive &amp; CI regression runner</li>
+              <li data-i18n="pro3">Planned: Remote MCP / A2A agent workflow + priority onboarding</li>
             </ul>
-            <a href="https://github.com/jungkyuYang/reprosnap/issues/new?title=Pro+Early+Access+Request&amp;body=Hi!+I%27d+like+Pro+Early+Access+(Linear%2FJira%2FTeam+CI+sync)+for+ReproSnap." target="_blank" rel="noopener noreferrer" class="btn" data-i18n="ctaWaitlist">Join Waitlist on GitHub</a>
+            <a id="proWaitlistCta" href="https://github.com/jungkyuYang/reprosnap/issues/new?title=Team+Pilot+Waitlist+Request&amp;body=Hi!+I%27d+like+to+join+the+ReproSnap+Team+Pilot+(Linear%2FJira%2FCI+sync)+waitlist." target="_blank" rel="noopener noreferrer" class="btn" data-i18n="ctaWaitlist">Join Team Pilot Waitlist</a>
           </article>
         </div>
       </section>
@@ -494,17 +592,23 @@
         ctaDemo: "Try 10-Second Bug Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "35/35 PASS",
+        m3Val: "37/37 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
-        demoTitle: "Interactive Live Bug Simulator (Try in 2 Clicks)",
-        demoSub: "Click Pay Now below to trigger a simulated 500 API failure + console error with sensitive tokens, then watch ReproSnap redact secrets and generate ready-to-paste output.",
+        demoTitle: "Interactive Live Bug Simulator & Free Log Redactor",
+        demoSub: "Trigger a simulated 500 crash or paste your own raw console/fetch/cURL log below — ReproSnap redacts 8+ secret types locally (0 network calls) and builds ready-to-paste AI & Playwright output.",
+        modeDemo: "1. 2-Click Crash Demo",
+        modePaste: "2. Paste Your Own Log / cURL",
         simAppTitle: "Demo Checkout Page",
         simEmailLabel: "Customer Email (redacted automatically)",
         simCouponLabel: "Coupon Code",
         simCrashBtn: "1. Click Pay Now (Trigger 500 Crash)",
         simResetBtn: "Reset Demo",
+        pasteTitle: "100% Local Log Redactor & Repro Builder",
+        pasteLabel: "Paste raw console error, cURL, fetch/XHR log, or JSON payload",
+        pasteSampleBtn: "Load Realistic Leak Sample",
+        pasteClearBtn: "Clear Input",
         tabMd: "AI Bug Report (.md)",
         tabPw: "Playwright (.spec.ts)",
         copyBtn: "2. Copy Output",
@@ -546,18 +650,31 @@
         cmpR5Manual: "Built-in · High reporter friction",
         pricingTitle: "Simple, Honest Developer Pricing",
         pricingSub: "Everything you need for local debugging is free forever and MIT open source.",
+        roiTitle: "Team QA Cost & Privacy Savings Calculator",
+        roiSub: "Estimate annual SaaS fees and engineering triage hours saved by switching from cloud bug recorders or manual HAR files.",
+        roiSeatsLabel: "Team seats (Devs + QA + PM)",
+        roiBugsLabel: "Browser bugs triaged / week",
+        roiToolLabel: "Current bug workflow",
+        roiOptJam: "Jam.dev Team (~$14/seat/mo)",
+        roiOptMarker: "Marker.io Team (~$149/mo flat)",
+        roiOptManual: "Manual F12 DevTools + HAR ($0 SaaS)",
+        roiStatSaaS: "Cloud SaaS seat cost saved vs Free MIT",
+        roiStatHours: "Repro triage time reclaimed (~10.5 min/bug)",
+        roiStatValue: "Est. total team savings (at $60/hr eng time)",
+        roiPilotBtn: "Request Team Pilot Quote",
+        roiFreeBtn: "Start Free Today",
         freeName: "Free · Local Unlimited (MIT)",
         freeUnit: "/ forever",
         free1: "Unlimited local bug captures & 8+ secret pattern redaction",
         free2: "1-click AI Markdown bundle & executable Playwright .spec.ts",
         free3: "Loopback 127.0.0.1 local bridge (Origin 403 & 2 MiB 413 guard)",
         free4: "Offline HTML / JSON export, pre-filled GitHub & Linear issue drafts, and ReproWeb Agent handoff",
-        proName: "Pro / Team · Waitlist (Planned)",
-        proUnit: "one-time indie waitlist",
-        pro1: "Planned: Team Jira / Linear API auto-sync & custom templates",
-        pro2: "Planned: Shared team repro archive & CI regression runner",
-        pro3: "Planned: Remote MCP / A2A agent workflow integration",
-        ctaWaitlist: "Join Waitlist on GitHub",
+        proName: "Team Pilot · Flat Pricing (Waitlist)",
+        proUnit: "/ mo flat (up to 15 seats · planned)",
+        pro1: "Planned: Team Jira / Linear API auto-sync & custom redaction policies",
+        pro2: "Planned: Shared self-hosted / local repro archive & CI regression runner",
+        pro3: "Planned: Remote MCP / A2A agent workflow + priority onboarding",
+        ctaWaitlist: "Join Team Pilot Waitlist",
         faqTitle: "Frequently Asked Questions",
         q1: "Does ReproSnap send my page data or tokens to an external server?",
         a1: "No. Everything runs 100% locally in Chrome with zero analytics. Bearer tokens, JWTs, API keys, and emails are redacted locally before export.",
@@ -584,17 +701,23 @@
         ctaDemo: "10초 라이브 버그 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "35/35 통과",
+        m3Val: "37/37 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
-        demoTitle: "인터랙티브 라이브 버그 시뮬레이터 (2클릭 체험)",
-        demoSub: "아래 결제 버튼을 눌러 500 API 실패와 콘솔 에러를 발생시켜 보세요. 민감 토큰이 로컬에서 즉시 마스킹되고 AI 프롬프트·Playwright 코드가 생성됩니다.",
+        demoTitle: "인터랙티브 버그 시뮬레이터 & 무료 로그 마스킹 도구",
+        demoSub: "500 크래시를 체험하거나 실제 콘솔·fetch·cURL 로그를 직접 붙여넣어 보세요. 외부 전송 0건으로 8종+ 민감정보를 즉시 마스킹하고 AI 리포트·Playwright 코드를 생성합니다.",
+        modeDemo: "1. 2클릭 크래시 데모",
+        modePaste: "2. 내 로그 / cURL 직접 변환",
         simAppTitle: "데모 결제 화면",
         simEmailLabel: "고객 이메일 (자동 마스킹 대상)",
         simCouponLabel: "쿠폰 코드",
         simCrashBtn: "1. 결제하기 클릭 (500 에러 발생)",
         simResetBtn: "초기화",
+        pasteTitle: "100% 로컬 로그 마스킹 & 재현 코드 생성기",
+        pasteLabel: "실제 콘솔 에러, cURL, fetch/XHR 로그 또는 JSON 응답 붙여넣기",
+        pasteSampleBtn: "실전 토큰 유출 샘플 불러오기",
+        pasteClearBtn: "입력 비우기",
         tabMd: "AI 버그 리포트 (.md)",
         tabPw: "Playwright (.spec.ts)",
         copyBtn: "2. 결과 복사",
@@ -636,18 +759,31 @@
         cmpR5Manual: "기본 내장 · 제보 피로도 높음",
         pricingTitle: "단순하고 투명한 가격 정책",
         pricingSub: "로컬 디버깅의 모든 핵심 기능은 MIT 오픈소스로 평생 무료입니다.",
+        roiTitle: "팀 QA 비용·보안 절감 계산기",
+        roiSub: "클라우드 버그 녹화기나 수동 HAR 전달 대신 ReproSnap을 도입할 때 절감되는 연간 SaaS 비용과 디버깅 시간을 바로 계산해 보세요.",
+        roiSeatsLabel: "팀 인원 (개발 + QA + PM)",
+        roiBugsLabel: "주당 브라우저 버그 처리 건수",
+        roiToolLabel: "현재 버그 리포트 방식",
+        roiOptJam: "Jam.dev 팀 플랜 (~$14/인/월)",
+        roiOptMarker: "Marker.io 팀 플랜 (~$149/월 정액)",
+        roiOptManual: "수동 F12 개발자도구 + HAR (SaaS $0)",
+        roiStatSaaS: "무료 MIT 대비 연간 클라우드 SaaS 절감액",
+        roiStatHours: "월간 재현·정리 시간 절감 (~10.5분/건)",
+        roiStatValue: "추정 연간 팀 비용 절감 (엔지니어 $60/시간 기준)",
+        roiPilotBtn: "맞춤 팀 파일럿 문의",
+        roiFreeBtn: "지금 무료 설치",
         freeName: "Free · 로컬 무제한 (MIT)",
         freeUnit: "/ 평생 무료",
         free1: "로컬 버그 캡처 무제한 & 8종+ 민감정보 자동 마스킹",
         free2: "1클릭 AI 마크다운 번들 & 실행 가능한 Playwright .spec.ts",
         free3: "127.0.0.1 로컬 브릿지 (Origin 403 · 2 MiB 413 보안 가드)",
         free4: "오프라인 HTML/JSON 내보내기, GitHub·Linear 이슈 초안 & ReproWeb Agent 연계",
-        proName: "Pro / Team · 대기자 모집 (예정)",
-        proUnit: "인디 1회 결제 대기자",
-        pro1: "예정: 팀 Jira · Linear API 자동 동기화 & 커스텀 템플릿",
-        pro2: "예정: 팀 공용 재현 아카이브 & CI 회귀 실행기",
-        pro3: "예정: 원격 MCP / A2A 에이전트 워크플로우 연동",
-        ctaWaitlist: "GitHub에서 대기자 등록",
+        proName: "Team Pilot · 정액제 (대기자 모집)",
+        proUnit: "/ 월 정액 (최대 15석 · 예정)",
+        pro1: "예정: 팀 Jira · Linear API 자동 동기화 & 커스텀 마스킹 정책",
+        pro2: "예정: 자체 호스팅/로컬 공용 재현 아카이브 & CI 회귀 실행기",
+        pro3: "예정: 원격 MCP / A2A 에이전트 워크플로우 & 우선 온보딩",
+        ctaWaitlist: "팀 파일럿 대기자 신청",
         faqTitle: "자주 묻는 질문",
         q1: "페이지 데이터나 토큰이 외부 서버로 전송되나요?",
         a1: "아니요. 100% 브라우저 로컬에서만 동작하며 분석 텔레메트리가 없습니다. JWT·Bearer 토큰·API 키·이메일은 내보내기 전 로컬에서 자동 마스킹됩니다.",
@@ -666,19 +802,102 @@
       }
     };
 
+    const REDACT_PATTERNS = [
+      { regex: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, replacement: "Bearer [REDACTED]" },
+      { regex: /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, replacement: "Basic [REDACTED]" },
+      { regex: /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi, replacement: "$1[REDACTED_CREDS]@" },
+      { regex: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, replacement: "[REDACTED_JWT]" },
+      { regex: /\b(?:sk-(?:proj-|svcacct-|ant-api\d+-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|pk|rk)_(?:live|test|proj)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, replacement: "[REDACTED_API_KEY]" },
+      { regex: /([?&#](?:token|id_token|access_token|refresh_token|api_?key|secret|password|passwd|auth|code|session|session_id|sid|key|client_secret|jwt|csrf|sig|x-amz-signature|x-amz-security-token|x-amz-credential)=)[^&#\s]+/gi, replacement: "$1[REDACTED]" },
+      { regex: /("(?:password|passwd|secret|token|access_token|accessToken|refresh_token|refreshToken|id_token|idToken|client_secret|clientSecret|session_id|sessionId|private_key|privateKey|apiKey|api_key|authorization|cookie|csrf|creditCard|cvv|ssn|otp)"\s*:\s*")[^"]+(")/gi, replacement: "$1[REDACTED]$2" },
+      { regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: "[REDACTED_EMAIL]" }
+    ];
+
+    const SAMPLE_RAW_LOG = [
+      `curl -X POST 'https://api.staging.acme.dev/v2/billing/checkout?access_token=tok_live_9876543210abcdef' \\`,
+      `  -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzQ5In0.s3cr3tS1gn4tur3XYZ' \\`,
+      `  -d '{"email":"sre.lead@acme.dev","apiKey":"sk-proj-99887766554433221100aabbccdd","aws":"AKIAIOSFODNN7EXAMPLE"}'`,
+      ``,
+      `HTTP/1.1 502 Bad Gateway (318ms)`,
+      `TypeError: Cannot read properties of null (reading 'invoiceUrl') at CheckoutSubmit.tsx:84`
+    ].join("\n");
+
+    function redactWithCount(text) {
+      let out = String(text || "");
+      let count = 0;
+      for (const p of REDACT_PATTERNS) {
+        const m = out.match(p.regex);
+        if (m) {
+          count += m.length;
+          out = out.replace(p.regex, p.replacement);
+        }
+      }
+      return { text: out, count };
+    }
+
     function redact(text) {
-      return String(text || "")
-        .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{12,}/gi, "Bearer [REDACTED]")
-        .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{8,}/g, "[REDACTED_JWT]")
-        .replace(/AKIA[0-9A-Z]{16}/g, "[REDACTED_AWS_KEY]")
-        .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]");
+      return redactWithCount(text).text;
     }
 
     let lang = (() => { try { const s = localStorage.getItem("reprosnap.lang"); return s === "ko" ? "ko" : "en"; } catch { return "en"; } })();
     let currentTab = "md";
+    let currentMode = "demo";
     let simState = { triggered: false, count: 0 };
 
+    function parsePastedLog(rawInput) {
+      const cleaned = redactWithCount(rawInput);
+      const safe = cleaned.text.trim();
+      const lines = safe.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const urlMatch = safe.match(/https?:\/\/[^\s'"`)]+/i);
+      const methodMatch = safe.match(/\b(GET|POST|PUT|PATCH|DELETE)\b/i);
+      const statusMatch = safe.match(/\b([45]\d{2})\b/);
+      const errorLines = lines.filter((l) => /(?:Error|Exception|TypeError|ReferenceError|RangeError|SyntaxError|Failed|Uncaught|HTTP\/\d|status\s*[45]\d{2})/i.test(l)).slice(0, 6);
+      const detectedUrl = urlMatch ? urlMatch[0] : "https://app.example.com/";
+      const detectedMethod = methodMatch ? methodMatch[1].toUpperCase() : "POST";
+      const detectedStatus = statusMatch ? Number(statusMatch[1]) : 500;
+      const bodySnippet = lines.slice(0, 12).join("\n").slice(0, 1200);
+
+      const md = [
+        `# Sanitized Bug Bundle (ReproSnap v0.3.6 · Local Paste Utility)`,
+        ``,
+        `- **Detected Endpoint**: \`${detectedMethod} ${detectedStatus}\` ${detectedUrl}`,
+        `- **Local Secrets Redacted**: ${cleaned.count} sensitive pattern(s) masked before export (0 network calls)`,
+        ``,
+        `## 1. Extracted Errors (${Math.max(1, errorLines.length)})`,
+        ...(errorLines.length
+          ? errorLines.map((line, i) => `${i + 1}. \`${line.slice(0, 220)}\``)
+          : [`1. \`${(lines[0] || "Paste any console/fetch/cURL log to inspect").slice(0, 220)}\``]),
+        ``,
+        `## 2. Redacted Log Excerpt`,
+        "```text",
+        bodySnippet || "(Empty input — paste raw console, cURL, or HAR log on the left)",
+        "```"
+      ].join("\n");
+
+      const pw = [
+        `import { test, expect } from '@playwright/test';`,
+        ``,
+        `test('sanitized repro from pasted log (ReproSnap Zero-Leak)', async ({ request }) => {`,
+        `  // Auto-redacted ${cleaned.count} secret(s) locally in browser ($0 AI tokens)`,
+        `  const res = await request.fetch(${JSON.stringify(detectedUrl)}, {`,
+        `    method: ${JSON.stringify(detectedMethod)},`,
+        `    headers: { 'x-repro-source': 'reprosnap-local-utility' }`,
+        `  });`,
+        ``,
+        `  // Expected healthy response instead of observed HTTP ${detectedStatus}`,
+        `  expect(res.status(), 'API should not return ${detectedStatus}').toBeLessThan(400);`,
+        `});`
+      ].join("\n");
+
+      return { md, pw, redactedCount: cleaned.count, rawLen: rawInput.length, detectedMethod, detectedStatus };
+    }
+
     function buildOutputs() {
+      if (currentMode === "paste") {
+        const raw = document.getElementById("pasteLogInput").value;
+        return parsePastedLog(raw.trim() ? raw : SAMPLE_RAW_LOG);
+      }
+
       const email = document.getElementById("simEmail").value.trim() || "alex.dev@example.com";
       const coupon = document.getElementById("simCoupon").value.trim() || "SAVE20";
       const rawUrl = `https://app.example.com/checkout?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.demoSig123456`;
@@ -730,35 +949,120 @@
         `});`
       ].join("\n");
 
-      return { md, pw };
+      const redactedCount = (md.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
+      return { md, pw, redactedCount, rawLen: 0 };
     }
 
     function renderSim() {
       const t0 = performance.now();
       const out = buildOutputs();
       const elapsed = Math.max(0.02, performance.now() - t0).toFixed(2);
-      document.getElementById("demoCode").textContent = out[currentTab];
+      const activeOut = out[currentTab];
+      document.getElementById("demoCode").textContent = activeOut;
+      const tokens = Math.max(1, Math.ceil(activeOut.length / 4));
+      const redacted = out.redactedCount || (activeOut.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
+      const pct = Math.min(99, Math.max(90, Math.round((1 - tokens / 70000) * 100)));
+
       const statsPill = document.getElementById("simStatsPill");
       if (statsPill) {
-        const activeOut = out[currentTab];
-        const tokens = Math.max(1, Math.ceil(activeOut.length / 4));
-        const redacted = (activeOut.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
-        const pct = Math.min(99, Math.max(90, Math.round((1 - tokens / 70000) * 100)));
         statsPill.textContent =
           lang === "ko"
-            ? `⚡ ~${tokens} 토큰 · 민감정보 ${redacted}건 자동 마스킹 · Playwright MCP(~70K DOM) 대비 ${pct}% 경량`
-            : `⚡ ~${tokens} tokens · ${redacted} secrets redacted · ${pct}% smaller than ~70K raw DOM`;
+            ? `⚡ ~${tokens} 토큰 · 민감정보 ${redacted}건 로컬 마스킹 (${elapsed}ms) · Playwright MCP(~70K DOM) 대비 ${pct}% 경량`
+            : `⚡ ~${tokens} tokens · ${redacted} secrets redacted locally (${elapsed}ms) · ${pct}% smaller than ~70K raw DOM`;
       }
+
+      const nextPrompt = document.getElementById("simNextPromptText");
+      if (nextPrompt) {
+        if (currentMode === "paste") {
+          nextPrompt.textContent =
+            lang === "ko"
+              ? `방금 민감정보 ${redacted}건을 마스킹하고 ~${tokens}토큰으로 압축했습니다. 이제 붙여넣기 없이 어떤 탭에서든 1클릭 자동 캡처하세요.`
+              : `Just masked ${redacted} secret(s) into ~${tokens} tokens locally. Skip copy-pasting logs — auto-capture on any tab in 1 click.`;
+        } else {
+          nextPrompt.textContent = I18N[lang].simNextPrompt;
+        }
+      }
+
       const statusEl = document.getElementById("simStatus");
       if (simState.triggered) {
         statusEl.innerHTML = lang === "ko"
-          ? `<strong>캡처 완료 (#${simState.count} · ${elapsed}ms)</strong><span>1 click · 1 HTTP 500 · 1 TypeError · JWT/Bearer/AWS/Email 4종 자동 마스킹됨</span>`
+          ? `<strong>캡처 완료 (#${simState.count} · ${elapsed}ms)</strong><span>1 click · 1 HTTP 500 · 1 TypeError · JWT/Bearer/AWS/Email 자동 마스킹됨</span>`
           : `<strong>Captured (#${simState.count} · ${elapsed}ms)</strong><span>1 click · 1 HTTP 500 · 1 TypeError · JWT/Bearer/AWS/Email redacted locally</span>`;
       } else {
         statusEl.innerHTML = lang === "ko"
           ? `<strong>샘플 로드됨</strong><span>위 빨간 버튼을 눌러 실제 500 크래시 캡처와 마스킹을 바로 체험해 보세요.</span>`
           : `<strong>Sample ready</strong><span>Click the red button above to simulate a live 500 crash &amp; instant local redaction.</span>`;
       }
+
+      const pasteStatus = document.getElementById("pasteStatus");
+      if (pasteStatus) {
+        const hasCustom = document.getElementById("pasteLogInput").value.trim().length > 0;
+        pasteStatus.innerHTML = hasCustom
+          ? (lang === "ko"
+              ? `<strong>로컬 변환 완료 (${elapsed}ms)</strong><span>${out.detectedMethod || "POST"} ${out.detectedStatus || 500} 감지 · 민감정보 ${redacted}건 마스킹 · 외부 전송 0건</span>`
+              : `<strong>Sanitized locally (${elapsed}ms)</strong><span>Detected ${out.detectedMethod || "POST"} ${out.detectedStatus || 500} · ${redacted} secret(s) redacted · 0 bytes sent</span>`)
+          : (lang === "ko"
+              ? `<strong>샘플 대기 중</strong><span>내 로그를 붙여넣거나 위 버튼으로 실전 토큰 유출 샘플을 불러오세요.</span>`
+              : `<strong>Ready for your log</strong><span>Paste any raw log above or load the realistic secret-leak sample.</span>`);
+      }
+    }
+
+    function renderRoi() {
+      const seats = Math.max(1, Math.min(200, Number(document.getElementById("roiSeats").value) || 8));
+      const bugsPerWeek = Math.max(1, Math.min(200, Number(document.getElementById("roiBugs").value) || 20));
+      const tool = document.getElementById("roiTool").value;
+
+      const annualSaaS = tool === "jam" ? seats * 14 * 12 : tool === "marker" ? 149 * 12 : 0;
+      const hoursPerMonth = Math.round(((bugsPerWeek * 4.33 * 10.5) / 60) * 10) / 10;
+      const annualTimeValue = Math.round(hoursPerMonth * 12 * 60);
+      const totalAnnualValue = annualSaaS + annualTimeValue;
+
+      const fmt = (n) => "$" + n.toLocaleString("en-US");
+      document.getElementById("roiAnnualSaaS").textContent = `${fmt(annualSaaS)} / ${lang === "ko" ? "년" : "yr"}`;
+      document.getElementById("roiHoursMo").textContent = `${hoursPerMonth.toFixed(1)} ${lang === "ko" ? "시간/월" : "hrs / mo"}`;
+      document.getElementById("roiAnnualValue").textContent = `${fmt(totalAnnualValue)} / ${lang === "ko" ? "년" : "yr"}`;
+
+      const toolLabel = tool === "jam" ? "Jam.dev" : tool === "marker" ? "Marker.io" : "Manual DevTools";
+      const teamPlanNote = seats <= 15
+        ? (lang === "ko" ? "Team Pilot 정액($49/월·최대 15석) 적용 시에도 연간 " + fmt(Math.max(0, annualSaaS - 588)) + " 추가 SaaS 절감" : "Even with Team Pilot ($49/mo flat up to 15 seats), save " + fmt(Math.max(0, annualSaaS - 588)) + "/yr in net SaaS spend")
+        : (lang === "ko" ? "15석 초과 팀은 맞춤 정액 파일럿으로 좌석 과금 없이 도입 가능" : "Teams over 15 seats qualify for flat custom pilot pricing with zero per-seat tax");
+
+      document.getElementById("roiSummaryText").textContent =
+        lang === "ko"
+          ? `${seats}명 팀 · 주 ${bugsPerWeek}건 버그(${toolLabel}) 기준: 무료 MIT로 즉시 시작하거나, ${teamPlanNote}.`
+          : `For ${seats} seats · ${bugsPerWeek} bugs/wk (${toolLabel}): start $0 on MIT today, or ${teamPlanNote}.`;
+
+      const issueTitle = encodeURIComponent(`Team Pilot Inquiry (${seats} seats · ${bugsPerWeek} bugs/wk)`);
+      const issueBody = encodeURIComponent(
+        [
+          `Hi! Our team is interested in ReproSnap Team Pilot ($49/mo flat · planned).`,
+          ``,
+          `- Team seats: ${seats}`,
+          `- Browser bugs / week: ${bugsPerWeek}`,
+          `- Current workflow: ${toolLabel}`,
+          `- Estimated SaaS saved (vs Free MIT): ${fmt(annualSaaS)}/yr`,
+          `- Estimated triage time saved: ${hoursPerMonth.toFixed(1)} hrs/mo`,
+          ``,
+          `Most needed team feature (Jira/Linear sync, custom redaction rules, CI runner):`
+        ].join("\n")
+      );
+      const pilotHref = `https://github.com/jungkyuYang/reprosnap/issues/new?title=${issueTitle}&body=${issueBody}`;
+      const pilotCta = document.getElementById("teamPilotCta");
+      const waitlistCta = document.getElementById("proWaitlistCta");
+      if (pilotCta) pilotCta.href = pilotHref;
+      if (waitlistCta) waitlistCta.href = pilotHref;
+    }
+
+    function setMode(mode) {
+      currentMode = mode === "paste" ? "paste" : "demo";
+      document.getElementById("demoModePanel").classList.toggle("hidden", currentMode !== "demo");
+      document.getElementById("pasteModePanel").classList.toggle("hidden", currentMode !== "paste");
+      document.querySelectorAll(".mode-btn").forEach((b) => {
+        const active = b.dataset.mode === currentMode;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      renderSim();
     }
 
     function applyI18n() {
@@ -782,6 +1086,7 @@
       themeBtn.textContent = isDark ? (lang === "ko" ? "라이트" : "Light") : (lang === "ko" ? "다크" : "Dark");
       themeBtn.setAttribute("aria-label", lang === "ko" ? "라이트/다크 테마 전환" : "Toggle light or dark theme");
       renderSim();
+      renderRoi();
     }
 
     function applyTheme(theme) {
@@ -820,6 +1125,32 @@
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { el.dataset.open = "false"; }, 2600);
     }
+
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setMode(btn.dataset.mode));
+    });
+    document.getElementById("pasteLogInput").addEventListener("input", () => renderSim());
+    document.getElementById("pasteSampleBtn").addEventListener("click", () => {
+      document.getElementById("pasteLogInput").value = SAMPLE_RAW_LOG;
+      setMode("paste");
+      showLandingToast(
+        lang === "ko"
+          ? "실전 토큰 유출 샘플 로드 완료 · 로컬에서 즉시 마스킹됨"
+          : "Realistic leak sample loaded · secrets redacted locally"
+      );
+    });
+    document.getElementById("pasteClearBtn").addEventListener("click", () => {
+      document.getElementById("pasteLogInput").value = "";
+      renderSim();
+      showLandingToast(lang === "ko" ? "입력을 비웠습니다." : "Input cleared.");
+    });
+    ["roiSeats", "roiBugs", "roiTool"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", renderRoi);
+        el.addEventListener("change", renderRoi);
+      }
+    });
 
     document.getElementById("simCrashBtn").addEventListener("click", () => {
       simState = { triggered: true, count: simState.count + 1 };
