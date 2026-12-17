@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="google-site-verification" content="3mfn68uBHmGr29i4LNaTsSU1Z0BomKDQ6ohhGfKzCwY" />
   <title>ReproSnap — 1-Click Browser Bug to Claude Code / Cursor &amp; Playwright Repro</title>
-  <meta name="description" content="100% local-first Chrome MV3 extension (&lt; 50 KB, 0 runtime deps). Capture console errors, failed fetch/XHR payloads, and click trails with automatic secret redaction and $0 AI token cost." />
+  <meta name="description" content="100% local-first Chrome MV3 extension (&lt; 50 KB, 0 runtime deps), 1-line zero-install client bug widget (widget.js), and local stdio MCP server for Claude Code &amp; Cursor. Capture console errors, failed APIs, and click trails with 8-pattern local secret redaction at $0 AI token cost." />
   <link rel="canonical" href="https://jungkyuyang.github.io/reprosnap/" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icon-48.png" />
   <link rel="apple-touch-icon" href="assets/icon-128.png" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="ReproSnap — 1-Click Browser Bug to AI Agent & Playwright Repro" />
-  <meta property="og:description" content="Turn any browser crash into a sanitized AI debugging bundle and executable Playwright .spec.ts in 1 click — 100% local, $0 token cost." />
+  <meta property="og:description" content="Turn any browser crash into a sanitized AI debugging bundle and executable Playwright .spec.ts in 1 click — Chrome extension, 1-line client widget, and local MCP server at $0 token cost." />
   <meta property="og:url" content="https://jungkyuyang.github.io/reprosnap/" />
   <meta property="og:image" content="https://jungkyuyang.github.io/reprosnap/assets/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ReproSnap — 1-Click Browser Bug to AI Agent & Playwright Repro" />
-  <meta name="twitter:description" content="Capture console errors, failed APIs, and click trails locally with zero AI token cost and automatic secret masking." />
+  <meta name="twitter:description" content="Local-first Marker.io & Jam.dev alternative: Chrome MV3 extension, 1-line client widget, and stdio MCP server with automatic secret masking." />
   <meta name="twitter:image" content="https://jungkyuyang.github.io/reprosnap/assets/og-card.png" />
   <script type="application/ld+json">
     {
@@ -29,9 +29,19 @@
           "@type": "SoftwareApplication",
           "name": "ReproSnap",
           "applicationCategory": "DeveloperApplication",
-          "operatingSystem": "Chrome, Chromium, Edge, Brave",
+          "operatingSystem": "Chrome, Chromium, Edge, Brave, Web, Node.js",
           "softwareVersion": "0.3.6",
+          "dateModified": "2026-12-17",
+          "license": "https://opensource.org/licenses/MIT",
+          "codeRepository": "https://github.com/jungkyuYang/reprosnap",
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "featureList": [
+            "100% local 8-pattern secret redaction (JWT, Bearer/Basic, AWS/GitHub/OpenAI/Anthropic/Stripe/Slack keys, URL creds, emails)",
+            "Deterministic semantic Playwright .spec.ts generation at $0 AI token cost",
+            "Retroactive Rewind of failed 4xx/5xx requests via PerformanceResourceTiming without <all_urls>",
+            "1-line zero-install Shadow DOM client bug widget (widget.js) with visual element picker",
+            "Zero-dependency standard stdio MCP server (bin/reprosnap-mcp.mjs) for Claude Code, Cursor, and Codex"
+          ],
           "url": "https://jungkyuyang.github.io/reprosnap/",
           "downloadUrl": "https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp"
         },
@@ -68,6 +78,30 @@
               "acceptedAnswer": {
                 "@type": "Answer",
                 "text": "The local bridge binds exclusively to 127.0.0.1, rejects untrusted web origins with HTTP 403, enforces a 2 MiB payload cap (HTTP 413), and sets nosniff and no-store headers."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What if an API call already failed before I opened ReproSnap?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "v0.3.6 uses browser-standard PerformanceResourceTiming (Retroactive Rewind) to recover recent failed 4xx/5xx requests on the active tab without <all_urls>. A full page reload resets the current tab session."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can clients or PMs report bugs without installing a Chrome extension (Marker.io alternative)?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Add the 1-line Shadow DOM client widget (https://jungkyuyang.github.io/reprosnap/widget.js) to any staging or QA site for visual element picking, 8-pattern local redaction, Playwright .spec.ts export, and GitHub, Linear, or self-hosted HTTPS webhook delivery with zero vendor cloud."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How do I connect ReproSnap directly to Claude Code or Cursor via MCP?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Register node bin/reprosnap-mcp.mjs in your .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost."
               }
             }
           ]
@@ -356,7 +390,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">43/43 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">44/44 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -629,6 +663,14 @@
             <summary data-i18n="q5">What if an API call already failed before I opened ReproSnap?</summary>
             <p data-i18n="a5">v0.3.6 uses browser-standard PerformanceResourceTiming (Retroactive Rewind) to recover recent failed 4xx/5xx requests on the active tab without &lt;all_urls&gt;. Honest limit: a full page reload resets the current tab session.</p>
           </details>
+          <details>
+            <summary data-i18n="q6">Can clients or PMs report bugs without installing a Chrome extension?</summary>
+            <p data-i18n="a6">Yes. Drop the 1-line Shadow DOM client widget (widget.js) on any staging or QA site for visual element picking, 8-pattern local redaction, Playwright .spec.ts export, and GitHub, Linear, or self-hosted HTTPS webhook delivery with zero vendor cloud.</p>
+          </details>
+          <details>
+            <summary data-i18n="q7">How do I connect ReproSnap directly to Claude Code or Cursor via MCP?</summary>
+            <p data-i18n="a7">Register node bin/reprosnap-mcp.mjs in .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost.</p>
+          </details>
         </div>
       </section>
     </main>
@@ -653,7 +695,7 @@
         ctaDemo: "Try 10-Second Bug Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "43/43 PASS",
+        m3Val: "44/44 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -761,6 +803,10 @@
         a3: "It binds exclusively to 127.0.0.1, rejects untrusted web origins with HTTP 403, caps payloads at 2 MiB (HTTP 413), and sets nosniff / no-store headers.",
         q5: "What if an API call already failed before I opened ReproSnap?",
         a5: "v0.3.6 uses browser-standard PerformanceResourceTiming (Retroactive Rewind) to recover recent failed 4xx/5xx requests on the active tab without <all_urls>. Honest limit: a full page reload resets the current tab session.",
+        q6: "Can clients or PMs report bugs without installing a Chrome extension?",
+        a6: "Yes. Drop the 1-line Shadow DOM client widget (widget.js) on any staging or QA site for visual element picking, 8-pattern local redaction, Playwright .spec.ts export, and GitHub, Linear, or self-hosted HTTPS webhook delivery with zero vendor cloud.",
+        q7: "How do I connect ReproSnap directly to Claude Code or Cursor via MCP?",
+        a7: "Register node bin/reprosnap-mcp.mjs in .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost.",
         footPrivacy: "Privacy Policy",
         footAdr: "Design History (ADRs)",
         footGitHub: "Source on GitHub",
@@ -776,7 +822,7 @@
         ctaDemo: "10초 라이브 버그 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "43/43 통과",
+        m3Val: "44/44 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -884,6 +930,10 @@
         a3: "127.0.0.1 전용 바인딩, 비허용 웹 Origin HTTP 403 차단, 2 MiB 페이로드 상한(HTTP 413), nosniff/no-store 헤더가 자동 테스트로 잠겨 있습니다.",
         q5: "ReproSnap을 열기 전에 이미 API 에러가 났다면 어떻게 되나요?",
         a5: "v0.3.6은 <all_urls> 없이도 브라우저 표준 PerformanceResourceTiming(무권한 되감기)으로 직전 실패한 4xx/5xx 요청을 소급 수집합니다. 정직한 제약: 전체 페이지를 새로고침하면 현재 탭 세션은 초기화됩니다.",
+        q6: "고객이나 PM이 크롬 확장을 설치하지 않고도 버그를 제보할 수 있나요?",
+        a6: "네. 스테이징·QA 사이트에 1줄 Shadow DOM 클라이언트 위젯(widget.js)만 삽입하면 화면 요소 선택, 8종 로컬 마스킹, Playwright .spec.ts 변환 및 GitHub·Linear·자체 HTTPS Webhook 전송이 외부 클라우드 없이 동작합니다.",
+        q7: "Claude Code나 Cursor에 표준 MCP 서버로 바로 연결하려면 어떻게 하나요?",
+        a7: ".mcp.json에 node bin/reprosnap-mcp.mjs를 등록하면 됩니다. 외부 의존성 0개의 stdio JSON-RPC 2.0 서버(프로토콜 2025-03-26)가 도구 4종(get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log)과 리소스 2종을 $0 클라우드 비용으로 제공합니다.",
         footPrivacy: "개인정보 처리방침",
         footAdr: "설계 히스토리 (ADR)",
         footGitHub: "GitHub 소스코드",

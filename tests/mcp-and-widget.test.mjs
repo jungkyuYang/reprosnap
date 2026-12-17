@@ -231,3 +231,19 @@ test("landing page exposes B2B Deployment Kit with live widget.js preview and .m
   assert.match(landingHtml, /jungkyuyang\.github\.io\/reprosnap\/widget\.js/);
   assert.match(landingHtml, /bin\/reprosnap-mcp\.mjs/);
 });
+
+test("SEO/AEO JSON-LD stays synced with visible FAQ (7 Q&As), featureList, and sitemap lastmod", () => {
+  const landingHtml = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
+  const ldMatch = landingHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(ldMatch, "JSON-LD script must exist");
+  const ld = JSON.parse(ldMatch[1]);
+  const appNode = ld["@graph"].find((n) => n["@type"] === "SoftwareApplication");
+  const faqNode = ld["@graph"].find((n) => n["@type"] === "FAQPage");
+  assert.ok(appNode && Array.isArray(appNode.featureList) && appNode.featureList.length >= 5);
+  assert.ok(appNode.dateModified >= "2026-12-17");
+  assert.equal(faqNode.mainEntity.length, 7, "FAQPage JSON-LD must match all 7 visible FAQ entries");
+  assert.match(landingHtml, /data-i18n="q6"/);
+  assert.match(landingHtml, /data-i18n="q7"/);
+  const sitemap = fs.readFileSync(path.join(root, "docs/sitemap.xml"), "utf8");
+  assert.match(sitemap, /<lastmod>2026-12-17<\/lastmod>/);
+});
