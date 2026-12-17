@@ -14,8 +14,9 @@
 
 ![ReproSnap MV3 Architecture](docs/screenshots/architecture-diagram.png)
 
-## Install (1-Click)
-- **Chrome Web Store (Recommended)**: [Install ReproSnap from Chrome Web Store](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
+## Try & Install (1-Click)
+- **Try First (Zero Install · 10 Seconds)**: [Interactive 2-Click Checkout 500 Bug Simulator](https://jungkyuyang.github.io/reprosnap/#demo) — see local secret redaction + ~200-token Markdown + Playwright `.spec.ts` right in your browser
+- **Chrome Web Store (Recommended)**: [Install ReproSnap v0.3.6 from Chrome Web Store](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
 - **MV3 Architecture Deep Dive**: [How to Turn Any Browser Bug into a Runnable Playwright Test and AI Debug Context](https://trendsbehind.blogspot.com/2026/12/how-to-turn-any-browser-bug-into.html)
 - **Local Unpacked (Development)**:
   1. Clone this repository (`git clone https://github.com/jungkyuYang/reprosnap.git`)
@@ -23,7 +24,8 @@
   3. Click **Load unpacked** and select the cloned repository directory
 
 ## Capture your first report
-For your first report, open ReproSnap on a web page before the problem happens. Return to the same page, repeat the problem, and reopen ReproSnap. Choose **Copy bug report** and paste into a ticket or chat. A page reload starts a new page session. Downloadable reports, GitHub drafts and the optional local bridge are under **More report options**.
+- **Already hit a failed API call?** Open ReproSnap on the tab — `v0.3.6` uses browser-standard `PerformanceResourceTiming` (**Retroactive Rewind**) to recover recent failed `4xx`/`5xx` requests without `<all_urls>`.
+- **Capturing click trails & console errors too:** Open ReproSnap on the page, return to the page and repeat the failing step, then reopen ReproSnap and choose **Copy bug report** (or **Playwright `.spec.ts`**). Honest limit: a full page reload starts a new tab session. Downloadable HTML/JSON reports, GitHub/Linear drafts, and the optional local bridge are under **More report options**.
 
 To report another problem on the same page, choose **Start next report** after copying. This clears the recorded steps and errors for that page and returns you to it. If automatic copying is unavailable, ReproSnap selects the report text for you to copy with Ctrl+C or ⌘C.
 
@@ -45,7 +47,7 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 | **Release & Live** | Chrome Web Store **`v0.3.6`** live for installation (**47.2 KiB** zip, 0 runtime npm dependencies) |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
-| **Automated Verification** | `npm test` **34 / 34 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
+| **Automated Verification** | `npm test` **35 / 35 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
 | **Product Story & ADRs** | [Product Story & Evidence](docs/PRODUCT-STORY-AND-EVIDENCE.md) · [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) |
 
 ## Local Zero-Copy Bridge (Optional)
@@ -56,6 +58,6 @@ node bin/reprosnap-bridge.mjs
 
 ## Run Automated Tests & Package for CWS
 ```bash
-npm test      # 28+ tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, Pages sync
+npm test      # 35 tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, Pages sync & CTA guards
 npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.6.zip
 ```

@@ -73,3 +73,15 @@ test("landing page version metadata, pills, simulator header, and README stay sy
   assert.ok(readme.includes(`Install%20v${ver}`), "README CWS badge must match live store version");
   assert.ok(readme.includes(`\`v${ver}\``), "README live version row must match manifest version");
 });
+
+test("simulator conversion CTA bar, Retroactive Rewind FAQ, and README simulator-first funnel stay intact", () => {
+  assert.match(landingHtml, /id="simNextStep"/);
+  assert.match(landingHtml, /id="simInstallCta"[^>]*chromewebstore\.google\.com\/detail\/reprosnap\/elponamamiancmkbkmbaobllfbhmjccp/);
+  assert.match(landingHtml, /id="simStarCta"[^>]*github\.com\/jungkyuYang\/reprosnap/);
+  assert.match(landingHtml, /data-i18n="q5"/);
+  assert.match(landingHtml, /PerformanceResourceTiming/);
+  assert.match(landingHtml, /simInstallCta:/);
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  assert.match(readme, /jungkyuyang\.github\.io\/reprosnap\/#demo/);
+  assert.match(readme, /Retroactive Rewind/);
+});
