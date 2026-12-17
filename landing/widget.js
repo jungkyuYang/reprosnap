@@ -99,9 +99,13 @@
     failedRequests: [],
     clickTrail: [],
     pickedElement: null,
+    annotations: [],
+    category: "ui",
+    severity: "normal",
     activeTab: "md",
     isOpen: false,
     isPicking: false,
+    isDrawing: false,
   };
 
   function pushBounded(arr, item, max) {
@@ -252,12 +256,20 @@
     const mdLines = [
       `# Client Bug Report (ReproSnap Zero-Install Widget v0.3.6)`,
       ``,
+      `- **Category / Severity**: \`${state.category.toUpperCase()}\` · \`${state.severity.toUpperCase()}\``,
       `- **Page**: ${safeTitle ? safeTitle + " — " : ""}${safeUrl}`,
       `- **Viewport**: ${window.innerWidth}×${window.innerHeight}`,
       ...(noteClean.text.trim() ? [`- **Reporter Note**: ${noteClean.text.trim()}`] : []),
       ...(picked
         ? [
             `- **Highlighted Element**: \`${picked.selector}\` (${picked.label}) at (${picked.rect ? `${picked.rect.x},${picked.rect.y} ${picked.rect.w}×${picked.rect.h}` : "n/a"})`,
+          ]
+        : []),
+      ...(state.annotations.length
+        ? [
+            `- **Visual Box Annotations (${state.annotations.length})**: ${state.annotations
+              .map((a, idx) => `#${idx + 1} (${a.x},${a.y} ${a.w}×${a.h}${a.target ? ` on \`${a.target}\`` : ""})`)
+              .join("; ")}`,
           ]
         : []),
       `- **Privacy**: 100% locally redacted before export (zero vendor cloud)`,
@@ -326,9 +338,12 @@
   const T = {
     trigger: config.label,
     title: isKo ? "ReproSnap 무설치 버그 제보" : "ReproSnap Bug Report",
-    sub: isKo ? "100% 로컬 민감정보 마스킹 · 외부 클라우드 전송 없음" : "100% local secret redaction · Zero third-party cloud",
-    pickBtn: isKo ? "🎯 문제 영역 선택" : "🎯 Pick Element",
+    sub: isKo ? "100% 로컬 마스킹 · 단축키 Alt+Shift+B · 외부 클라우드 0" : "100% local redaction · Shortcut Alt+Shift+B · Zero cloud",
+    pickBtn: isKo ? "🎯 요소 선택" : "🎯 Pick Element",
+    drawBtn: isKo ? "✏️ 박스 표시" : "✏️ Draw Box",
+    clearMarks: isKo ? "표시 지우기" : "Clear Marks",
     pickingHint: isKo ? "화면에서 문제가 있는 요소를 클릭하세요 (ESC 취소)" : "Click any broken element on the page (ESC to cancel)",
+    drawingHint: isKo ? "화면 위 문제 영역을 드래그해 빨간 박스로 표시하세요 (ESC 취소)" : "Drag on the page to draw a red highlight box (ESC to cancel)",
     notePlaceholder: isKo ? "어떤 문제가 발생했나요? (이메일·토큰 입력 시 자동 마스킹)" : "What broke? (Emails & tokens are automatically redacted)",
     copyMd: isKo ? "AI 리포트 복사" : "Copy Report (.md)",
     copyPw: isKo ? "Playwright 복사" : "Copy .spec.ts",
@@ -405,7 +420,21 @@
       </div>
       <div class="rs-chips" id="rsChips"></div>
       <div class="rs-row">
+        <select id="rsCategory" aria-label="Category" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
+          <option value="ui">${isKo ? "유형: UI 깨짐" : "Type: UI Bug"}</option>
+          <option value="api">${isKo ? "유형: API/데이터 오류" : "Type: API Error"}</option>
+          <option value="flow">${isKo ? "유형: 기능/버튼 불능" : "Type: Broken Flow"}</option>
+          <option value="copy">${isKo ? "유형: 문구/오타" : "Type: Copy / Text"}</option>
+        </select>
+        <select id="rsSeverity" aria-label="Severity" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
+          <option value="normal">${isKo ? "심각도: 보통" : "Severity: Normal"}</option>
+          <option value="high">${isKo ? "심각도: 긴급 (P0)" : "Severity: Urgent (P0)"}</option>
+          <option value="low">${isKo ? "심각도: 낮음" : "Severity: Low"}</option>
+        </select>
+      </div>
+      <div class="rs-row">
         <button type="button" class="rs-btn" id="rsPickBtn">${T.pickBtn}</button>
+        <button type="button" class="rs-btn" id="rsDrawBtn">${T.drawBtn}</button>
         <button type="button" class="rs-btn active" id="rsTabMd">.md</button>
         <button type="button" class="rs-btn" id="rsTabPw">.spec.ts</button>
       </div>
@@ -425,6 +454,9 @@
   const panel = shadow.getElementById("rsPanel");
   const closeBtn = shadow.getElementById("rsClose");
   const pickBtn = shadow.getElementById("rsPickBtn");
+  const drawBtn = shadow.getElementById("rsDrawBtn");
+  const categoryEl = shadow.getElementById("rsCategory");
+  const severityEl = shadow.getElementById("rsSeverity");
   const tabMd = shadow.getElementById("rsTabMd");
   const tabPw = shadow.getElementById("rsTabPw");
   const noteEl = shadow.getElementById("rsNote");
@@ -437,6 +469,95 @@
   const statusEl = shadow.getElementById("rsStatus");
 
   let highlightBox = null;
+  let drawOverlay = null;
+  let drawStart = null;
+  let draftRect = null;
+  const pinnedBoxes = [];
+
+  function clearDrawOverlay() {
+    state.isDrawing = false;
+    drawStart = null;
+    draftRect = null;
+    if (drawOverlay && drawOverlay.parentNode) drawOverlay.parentNode.removeChild(drawOverlay);
+    drawOverlay = null;
+    document.removeEventListener("keydown", onDrawKey, true);
+  }
+  function onDrawKey(ev) {
+    if (ev.key === "Escape") {
+      clearDrawOverlay();
+      openPanel();
+    }
+  }
+  function startBoxAnnotation() {
+    clearPicker();
+    clearDrawOverlay();
+    closePanel();
+    state.isDrawing = true;
+    drawOverlay = document.createElement("div");
+    drawOverlay.style.cssText =
+      "position:fixed;inset:0;z-index:2147483645;cursor:crosshair;background:rgba(15,23,42,0.16);";
+    drawOverlay.addEventListener("pointerdown", (ev) => {
+      drawStart = { x: ev.clientX, y: ev.clientY };
+      draftRect = document.createElement("div");
+      draftRect.style.cssText =
+        "position:fixed;pointer-events:none;border:2px solid #ff453a;background:rgba(255,69,58,0.16);border-radius:4px;";
+      drawOverlay.appendChild(draftRect);
+    });
+    drawOverlay.addEventListener("pointermove", (ev) => {
+      if (!drawStart || !draftRect) return;
+      const x = Math.min(drawStart.x, ev.clientX);
+      const y = Math.min(drawStart.y, ev.clientY);
+      const w = Math.abs(ev.clientX - drawStart.x);
+      const h = Math.abs(ev.clientY - drawStart.y);
+      draftRect.style.left = x + "px";
+      draftRect.style.top = y + "px";
+      draftRect.style.width = w + "px";
+      draftRect.style.height = h + "px";
+    });
+    drawOverlay.addEventListener("pointerup", (ev) => {
+      if (!drawStart) return;
+      const x = Math.round(Math.min(drawStart.x, ev.clientX));
+      const y = Math.round(Math.min(drawStart.y, ev.clientY));
+      const w = Math.max(12, Math.round(Math.abs(ev.clientX - drawStart.x)));
+      const h = Math.max(12, Math.round(Math.abs(ev.clientY - drawStart.y)));
+      clearDrawOverlay();
+      const under = typeof document.elementFromPoint === "function" ? document.elementFromPoint(x + w / 2, y + h / 2) : null;
+      const underDesc = under && under !== hostEl && !hostEl.contains(under) ? describeElement(under) : null;
+      const idx = state.annotations.length + 1;
+      state.annotations.push({ x, y, w, h, target: underDesc ? underDesc.selector : "" });
+      const pin = document.createElement("div");
+      pin.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${w}px;height:${h}px;pointer-events:none;z-index:2147483644;border:2px solid #ff453a;background:rgba(255,69,58,0.12);border-radius:4px;`;
+      const badge = document.createElement("span");
+      badge.textContent = "#" + idx;
+      badge.style.cssText =
+        "position:absolute;top:-11px;left:-2px;background:#ff453a;color:#fff;font:700 11px/1 system-ui,sans-serif;padding:2px 5px;border-radius:4px;";
+      pin.appendChild(badge);
+      document.body.appendChild(pin);
+      pinnedBoxes.push(pin);
+      openPanel();
+      statusEl.textContent = isKo
+        ? `빨간 박스 #${idx} 표시됨 (${w}×${h}px)`
+        : `Annotation #${idx} added (${w}×${h}px)`;
+    });
+    document.body.appendChild(drawOverlay);
+    document.addEventListener("keydown", onDrawKey, true);
+  }
+  function clearAllPinnedBoxes() {
+    while (pinnedBoxes.length) {
+      const p = pinnedBoxes.pop();
+      if (p && p.parentNode) p.parentNode.removeChild(p);
+    }
+    state.annotations = [];
+  }
+
+  function onGlobalShortcut(ev) {
+    if (ev.altKey && ev.shiftKey && String(ev.key || "").toLowerCase() === "b") {
+      ev.preventDefault();
+      if (state.isOpen) closePanel();
+      else openPanel();
+    }
+  }
+  document.addEventListener("keydown", onGlobalShortcut);
   function clearPicker() {
     state.isPicking = false;
     if (highlightBox && highlightBox.parentNode) highlightBox.parentNode.removeChild(highlightBox);
@@ -487,10 +608,11 @@
       `<span class="rs-chip">${isKo ? "콘솔" : "Errors"}: ${bundle.summary.errors}</span>`,
       `<span class="rs-chip">${isKo ? "실패 API" : "Failed API"}: ${bundle.summary.failedRequests}</span>`,
       `<span class="rs-chip">${isKo ? "클릭" : "Clicks"}: ${bundle.summary.clicks}</span>`,
+      ...(state.annotations.length ? [`<span class="rs-chip">✏️ ${state.annotations.length}</span>`] : []),
       ...(bundle.summary.hasPickedElement ? [`<span class="rs-chip">🎯 ${state.pickedElement.selector}</span>`] : []),
     ].join("");
 
-    const issueTitle = `[Bug] ${sanitize(document.title || location.pathname).slice(0, 60)}`;
+    const issueTitle = `[${state.severity.toUpperCase()} · ${state.category.toUpperCase()}] ${sanitize(document.title || location.pathname).slice(0, 56)}`;
     const issueBody = bundle.md.slice(0, 3500);
     if (ghLink && config.repo) {
       ghLink.href = `https://github.com/${config.repo}/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
@@ -515,6 +637,21 @@
   fab.addEventListener("click", () => (state.isOpen ? closePanel() : openPanel()));
   closeBtn.addEventListener("click", closePanel);
   noteEl.addEventListener("input", render);
+  if (categoryEl) {
+    categoryEl.addEventListener("change", () => {
+      state.category = categoryEl.value || "ui";
+      render();
+    });
+  }
+  if (severityEl) {
+    severityEl.addEventListener("change", () => {
+      state.severity = severityEl.value || "normal";
+      render();
+    });
+  }
+  if (drawBtn) {
+    drawBtn.addEventListener("click", startBoxAnnotation);
+  }
   tabMd.addEventListener("click", () => {
     state.activeTab = "md";
     tabMd.classList.add("active");
@@ -590,6 +727,9 @@
     validateWebhook,
     destroy: () => {
       clearPicker();
+      clearDrawOverlay();
+      clearAllPinnedBoxes();
+      document.removeEventListener("keydown", onGlobalShortcut);
       if (hostEl && hostEl.parentNode) hostEl.parentNode.removeChild(hostEl);
       globalScope.removeEventListener("error", onWindowError);
       globalScope.removeEventListener("unhandledrejection", onUnhandledRejection);

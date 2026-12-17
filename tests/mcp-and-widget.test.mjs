@@ -224,12 +224,19 @@ test("widget.js stays byte-for-byte synced in docs/, validates repo/webhook safe
 test("landing page exposes B2B Deployment Kit with live widget.js preview and .mcp.json config", () => {
   const landingHtml = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
   assert.match(landingHtml, /id="b2b-kit"/);
+  assert.match(landingHtml, /id="jumpNav"/);
+  assert.match(landingHtml, /screenshots\/architecture-diagram\.png/);
   assert.match(landingHtml, /id="widgetEmbedCode"/);
   assert.match(landingHtml, /id="previewWidgetBtn"/);
   assert.match(landingHtml, /id="mcpConfigCode"/);
   assert.match(landingHtml, /id="copyMcpBtn"/);
   assert.match(landingHtml, /jungkyuyang\.github\.io\/reprosnap\/widget\.js/);
   assert.match(landingHtml, /bin\/reprosnap-mcp\.mjs/);
+  const widgetJs = fs.readFileSync(path.join(root, "landing/widget.js"), "utf8");
+  assert.match(widgetJs, /id="rsDrawBtn"/);
+  assert.match(widgetJs, /id="rsCategory"/);
+  assert.match(widgetJs, /id="rsSeverity"/);
+  assert.match(widgetJs, /onGlobalShortcut/);
 });
 
 test("SEO/AEO JSON-LD stays synced with visible FAQ (7 Q&As), featureList, and sitemap lastmod", () => {

@@ -179,8 +179,34 @@
     .btn:active { transform:scale(.97); }
     .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--primary-fg); }
     .btn.primary:hover { background:var(--accent-hover); }
+    .btn.accent-outline { border-color:var(--accent); color:var(--accent2); background:var(--card-alt); }
+    .btn.accent-outline:hover { background:var(--card); }
     .btn.danger { background:var(--danger-bg); border-color:var(--danger-border); color:var(--danger-text); }
     .btn[data-copied="true"] { background:var(--ok-bg); border-color:var(--ok-border); color:var(--ok-text); }
+    .jump-nav {
+      position:sticky; top:0; z-index:40; margin:0 -18px 26px; padding:10px 18px;
+      background:color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter:blur(10px); border-top:1px solid var(--border); border-bottom:1px solid var(--border);
+      display:flex; gap:8px; justify-content:center; overflow-x:auto; scrollbar-width:none;
+    }
+    .jump-nav::-webkit-scrollbar { display:none; }
+    .jump-link {
+      flex:none; display:inline-flex; align-items:center; min-height:36px; padding:5px 12px;
+      border-radius:999px; font-size:12.5px; font-weight:700; text-decoration:none;
+      color:var(--muted); border:1px solid var(--border); background:var(--card);
+      transition:color .12s ease, border-color .12s ease, background .12s ease;
+    }
+    .jump-link:hover, .jump-link:focus-visible { color:var(--text); border-color:var(--accent); background:var(--card-alt); }
+    section[id] { scroll-margin-top:72px; }
+    .proof-figure {
+      margin:0 auto 44px; background:var(--card); border:1px solid var(--border);
+      border-radius:14px; padding:14px; text-align:center;
+    }
+    .proof-figure img {
+      display:block; width:100%; height:auto; max-height:420px; object-fit:contain;
+      border-radius:10px; background:var(--code-bg);
+    }
+    .proof-figure figcaption { margin-top:10px; font-size:12.5px; color:var(--muted); }
     .trust-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:0 auto 36px; }
     .metric { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; text-align:center; }
     .metric strong { display:block; font-size:17px; }
@@ -377,6 +403,14 @@
       </nav>
     </header>
 
+    <nav id="jumpNav" class="jump-nav" aria-label="Section quick navigation">
+      <a href="#demo" class="jump-link" data-i18n="navDemo">1. Simulator &amp; Log Redactor</a>
+      <a href="#b2b-kit" class="jump-link" data-i18n="navB2b">2. 1-Line Widget &amp; MCP</a>
+      <a href="#compare" class="jump-link" data-i18n="navCompare">3. vs Jam / Marker</a>
+      <a href="#pricing" class="jump-link" data-i18n="navPricing">4. ROI &amp; Pricing</a>
+      <a href="#faq" class="jump-link" data-i18n="navFaq">5. FAQ</a>
+    </nav>
+
     <main id="main" tabindex="-1">
       <section class="hero">
         <h1 data-i18n="heroTitle">Turn any browser crash into a Playwright test in 1 click.</h1>
@@ -425,7 +459,7 @@
               <span data-i18n="pasteLabel">Paste raw console error, cURL, fetch/XHR log, or JSON payload</span>
               <textarea id="pasteLogInput" spellcheck="false" placeholder="POST https://api.example.com/v1/orders?token=secret123&#10;Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...&#10;TypeError: Cannot read properties of undefined"></textarea>
             </label>
-            <button type="button" class="btn primary" id="pasteSampleBtn" data-i18n="pasteSampleBtn">Load Realistic Leak Sample</button>
+            <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">Load Realistic Leak Sample</button>
             <button type="button" class="btn" id="pasteClearBtn" data-i18n="pasteClearBtn">Clear Input</button>
             <div class="sim-log" id="pasteStatus" role="status" aria-live="polite"></div>
           </div>
@@ -465,6 +499,11 @@
           <p data-i18n="f3Desc">Rewinds recent failed 4xx/5xx requests via PerformanceResourceTiming without background permissions, then correlates Click → Failed API → Console Error inside a 2.5s ring buffer at $0 AI token cost.</p>
         </article>
       </section>
+
+      <figure class="proof-figure">
+        <img src="screenshots/architecture-diagram.png" alt="ReproSnap local-first MV3 architecture: browser capture, 8-pattern local redaction, Playwright synthesis, and loopback bridge" width="1200" height="630" loading="lazy" />
+        <figcaption data-i18n="proofCaption">100% Local-First Architecture: Capture → 8-Pattern Secret Redaction → Deterministic Playwright .spec.ts / MCP / Client Widget (Zero Cloud Upload)</figcaption>
+      </figure>
 
       <section id="compare" aria-labelledby="compareTitle" style="margin-bottom:44px;">
         <h2 id="compareTitle" class="section-title" data-i18n="compareTitle">ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools</h2>
@@ -538,7 +577,7 @@
             </div>
             <pre id="widgetEmbedCode" tabindex="0"></pre>
             <div class="b2b-actions">
-              <button type="button" id="copyWidgetBtn" class="btn primary" data-i18n="copyWidgetBtn">Copy 1-Line Embed</button>
+              <button type="button" id="copyWidgetBtn" class="btn accent-outline" data-i18n="copyWidgetBtn">Copy 1-Line Embed</button>
               <button type="button" id="previewWidgetBtn" class="btn" data-i18n="previewWidgetBtn">Try Live Widget on This Page</button>
             </div>
           </article>
@@ -556,7 +595,7 @@
   }
 }</pre>
             <div class="b2b-actions">
-              <button type="button" id="copyMcpBtn" class="btn primary" data-i18n="copyMcpBtn">Copy .mcp.json Config</button>
+              <button type="button" id="copyMcpBtn" class="btn accent-outline" data-i18n="copyMcpBtn">Copy .mcp.json Config</button>
               <a href="https://github.com/jungkyuYang/reprosnap/blob/main/bin/reprosnap-mcp.mjs" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="viewMcpSrcBtn">Inspect MCP Source ↗</a>
             </div>
           </article>
@@ -609,7 +648,7 @@
           <div class="roi-cta-bar">
             <p id="roiSummaryText"></p>
             <div class="roi-cta-actions">
-              <a id="teamPilotCta" href="https://github.com/jungkyuYang/reprosnap/issues/new?title=Team+Pilot+Request" target="_blank" rel="noopener noreferrer" class="btn primary" data-i18n="roiPilotBtn">Request Team Pilot Quote</a>
+              <a id="teamPilotCta" href="https://github.com/jungkyuYang/reprosnap/issues/new?title=Team+Pilot+Request" target="_blank" rel="noopener noreferrer" class="btn accent-outline" data-i18n="roiPilotBtn">Request Team Pilot Quote</a>
               <a href="https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="roiFreeBtn">Start Free Today</a>
             </div>
           </div>
@@ -689,6 +728,12 @@
         skip: "Skip to main content",
         pill: "v0.3.6 · 100% Local-First · $0 AI Cost",
         langBtn: "한국어",
+        navDemo: "1. Simulator & Log Redactor",
+        navB2b: "2. 1-Line Widget & MCP",
+        navCompare: "3. vs Jam / Marker",
+        navPricing: "4. ROI & Pricing",
+        navFaq: "5. FAQ",
+        proofCaption: "100% Local-First Architecture: Capture → 8-Pattern Secret Redaction → Deterministic Playwright .spec.ts / MCP / Client Widget (Zero Cloud Upload)",
         heroTitle: "Turn any browser crash into a Playwright test in 1 click.",
         heroDesc: "Capture console errors, failed fetch/XHR payloads, and click trails locally — automatically redacting JWTs, Bearer tokens, and emails before anything leaves your tab.",
         ctaInstall: "Install from Chrome Web Store (Free)",
@@ -816,6 +861,12 @@
         skip: "본문 바로가기",
         pill: "v0.3.6 · 100% 로컬 처리 · AI 토큰 $0",
         langBtn: "EN",
+        navDemo: "1. 시뮬레이터 · 로그변환",
+        navB2b: "2. 1줄 위젯 · MCP",
+        navCompare: "3. Jam·Marker 비교",
+        navPricing: "4. ROI · 가격",
+        navFaq: "5. FAQ",
+        proofCaption: "100% 로컬 퍼스트 아키텍처: 브라우저 캡처 → 8종 민감정보 마스킹 → 결정론적 Playwright .spec.ts · MCP · 클라이언트 위젯 (클라우드 업로드 0)",
         heroTitle: "브라우저 버그를 1클릭으로 Playwright 테스트와 AI 리포트로.",
         heroDesc: "콘솔 에러, 실패한 fetch/XHR 응답, 클릭 흐름을 100% 로컬에서 수집하고 JWT·Bearer 토큰·이메일을 자동 마스킹해 즉시 복사합니다.",
         ctaInstall: "Chrome 웹 스토어에서 무료 설치",
