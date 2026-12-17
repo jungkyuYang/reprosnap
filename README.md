@@ -47,17 +47,39 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 | **Release & Live** | Chrome Web Store **`v0.3.6`** live for installation (**47.2 KiB** zip, 0 runtime npm dependencies) |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
-| **Automated Verification** | `npm test` **35 / 35 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
+| **Automated Verification** | `npm test` **43 / 43 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
 | **Product Story & ADRs** | [Product Story & Evidence](docs/PRODUCT-STORY-AND-EVIDENCE.md) · [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) |
 
+## Zero-Install Client Bug Widget (`widget.js` · Marker.io Alternative)
+Non-technical clients and PMs don't want to install a Chrome extension. Drop **1 script line** on any staging or QA site to mount an isolated Shadow DOM bug widget with visual element picking, 8-pattern local redaction, Playwright `.spec.ts` export, and GitHub/Linear/Webhook delivery (zero vendor cloud):
+```html
+<script src="https://jungkyuyang.github.io/reprosnap/widget.js"
+        data-repo="your-org/your-app"
+        data-position="bottom-right"></script>
+```
+
+## Standard Local MCP Server (Claude Code · Cursor · Codex)
+Connect your AI coding agent directly to `.reprosnap/latest/` captures via zero-dependency stdio JSON-RPC 2.0 (`protocolVersion: "2025-03-26"`):
+```json
+{
+  "mcpServers": {
+    "reprosnap": {
+      "command": "node",
+      "args": ["bin/reprosnap-mcp.mjs"]
+    }
+  }
+}
+```
+Exposes 4 tools (`get_latest_bug_report`, `get_playwright_repro`, `get_bug_snapshot`, `sanitize_raw_log`) and 2 resources (`reprosnap://latest/report`, `reprosnap://latest/playwright`).
+
 ## Local Zero-Copy Bridge (Optional)
-Run the local bridge inside your project so 1 click in ReproSnap writes `.reprosnap/latest/bug-context.md` and `.reprosnap/latest/repro.spec.ts` directly for your coding agent:
+Run the local bridge inside your project so 1 click in ReproSnap writes `.reprosnap/latest/bug-context.md` and `.reprosnap/latest/repro.spec.ts` directly for your coding agent (and MCP server):
 ```bash
 node bin/reprosnap-bridge.mjs
 ```
 
 ## Run Automated Tests & Package for CWS
 ```bash
-npm test      # 35 tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, Pages sync & CTA guards
+npm test      # Automated tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, MCP server, widget.js, Pages sync & CTA guards
 npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.6.zip
 ```

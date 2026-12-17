@@ -197,6 +197,19 @@
     }
     .roi-cta-bar p { font-size:13px; color:var(--muted); margin:0; flex:1 1 260px; }
     .roi-cta-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .b2b-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:18px; margin-bottom:48px; }
+    .b2b-card { background:var(--card); border:1px solid var(--border-strong); border-radius:14px; padding:20px; display:grid; gap:12px; align-content:start; min-width:0; }
+    .b2b-badge { display:inline-block; width:fit-content; font-size:11.5px; font-weight:700; color:var(--accent2); background:var(--card-alt); border:1px solid var(--border-strong); border-radius:999px; padding:3px 10px; }
+    .b2b-card h3 { font-size:17.5px; margin:0; }
+    .b2b-card p { font-size:13.5px; color:var(--muted); margin:0; }
+    .b2b-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,145px); gap:8px; }
+    @media (max-width:640px) { .b2b-controls { grid-template-columns:minmax(0,1fr); } }
+    .b2b-controls label { display:grid; gap:4px; font-size:12px; font-weight:600; color:var(--muted); }
+    .b2b-controls input, .b2b-controls select {
+      width:100%; min-height:42px; padding:7px 10px; border-radius:8px; font-size:13.5px;
+      border:1px solid var(--border-strong); background:var(--card-alt); color:var(--text); font-family:inherit;
+    }
+    .b2b-actions { display:flex; gap:8px; flex-wrap:wrap; }
     .hidden { display:none !important; }
     .sim-log { font-size:12px; padding:10px; border-radius:8px; background:var(--card); border:1px solid var(--border); color:var(--muted); display:grid; gap:4px; overflow-wrap:anywhere; }
     .sim-log strong { color:var(--text); }
@@ -343,7 +356,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">37/37 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">43/43 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -465,6 +478,54 @@
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section id="b2b-kit" aria-labelledby="b2bTitle">
+        <h2 id="b2bTitle" class="section-title" data-i18n="b2bTitle">Zero-Install Client Widget &amp; Local MCP Server (B2B Ready)</h2>
+        <p class="section-sub" data-i18n="b2bSub">Solve the two biggest complaints about Marker.io ($149/mo) &amp; Jam.dev ($14/seat/mo): non-technical clients hate installing extensions, and developers want bug context straight inside Claude Code &amp; Cursor.</p>
+        <div class="b2b-grid">
+          <article class="b2b-card">
+            <span class="b2b-badge" data-i18n="widgetBadge">MARKER.IO ALTERNATIVE · 1-LINE EMBED</span>
+            <h3 data-i18n="widgetTitle">Zero-Install Client Bug Widget (widget.js)</h3>
+            <p data-i18n="widgetDesc">Drop 1 script tag on any staging or QA site. Clients &amp; PMs highlight broken elements with Shadow DOM isolation, automatic 8-pattern local redaction, and 1-click GitHub/Linear/Webhook export — zero vendor cloud.</p>
+            <div class="b2b-controls">
+              <label>
+                <span data-i18n="widgetRepoLabel">GitHub repo (owner/repo)</span>
+                <input id="widgetRepoInput" type="text" value="jungkyuYang/reprosnap" placeholder="your-org/your-app" />
+              </label>
+              <label>
+                <span data-i18n="widgetPosLabel">Corner</span>
+                <select id="widgetPosSelect">
+                  <option value="bottom-right">bottom-right</option>
+                  <option value="bottom-left">bottom-left</option>
+                </select>
+              </label>
+            </div>
+            <pre id="widgetEmbedCode" tabindex="0"></pre>
+            <div class="b2b-actions">
+              <button type="button" id="copyWidgetBtn" class="btn primary" data-i18n="copyWidgetBtn">Copy 1-Line Embed</button>
+              <button type="button" id="previewWidgetBtn" class="btn" data-i18n="previewWidgetBtn">Try Live Widget on This Page</button>
+            </div>
+          </article>
+
+          <article class="b2b-card">
+            <span class="b2b-badge" data-i18n="mcpBadge">JAM.DEV MCP ALTERNATIVE · 0 RUNTIME DEPS</span>
+            <h3 data-i18n="mcpTitle">Standard Local MCP Server (Claude Code · Cursor)</h3>
+            <p data-i18n="mcpDesc">Connect Claude Code, Cursor, Windsurf, or Codex directly to your local .reprosnap/latest/ captures via stdio JSON-RPC 2.0 (protocol 2025-03-26) — 4 tools + 2 resources at $0 cloud cost.</p>
+            <pre id="mcpConfigCode" tabindex="0">{
+  "mcpServers": {
+    "reprosnap": {
+      "command": "node",
+      "args": ["bin/reprosnap-mcp.mjs"]
+    }
+  }
+}</pre>
+            <div class="b2b-actions">
+              <button type="button" id="copyMcpBtn" class="btn primary" data-i18n="copyMcpBtn">Copy .mcp.json Config</button>
+              <a href="https://github.com/jungkyuYang/reprosnap/blob/main/bin/reprosnap-mcp.mjs" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="viewMcpSrcBtn">Inspect MCP Source ↗</a>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -592,7 +653,7 @@
         ctaDemo: "Try 10-Second Bug Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "37/37 PASS",
+        m3Val: "43/43 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -648,6 +709,20 @@
         cmpR5Rs: "activeTab only (no <all_urls>) · Free MIT",
         cmpR5Cloud: "Broad host access · Freemium/seat SaaS",
         cmpR5Manual: "Built-in · High reporter friction",
+        b2bTitle: "Zero-Install Client Widget & Local MCP Server (B2B Ready)",
+        b2bSub: "Solve the two biggest complaints about Marker.io ($149/mo) & Jam.dev ($14/seat/mo): non-technical clients hate installing extensions, and developers want bug context straight inside Claude Code & Cursor.",
+        widgetBadge: "MARKER.IO ALTERNATIVE · 1-LINE EMBED",
+        widgetTitle: "Zero-Install Client Bug Widget (widget.js)",
+        widgetDesc: "Drop 1 script tag on any staging or QA site. Clients & PMs highlight broken elements with Shadow DOM isolation, automatic 8-pattern local redaction, and 1-click GitHub/Linear/Webhook export — zero vendor cloud.",
+        widgetRepoLabel: "GitHub repo (owner/repo)",
+        widgetPosLabel: "Corner",
+        copyWidgetBtn: "Copy 1-Line Embed",
+        previewWidgetBtn: "Try Live Widget on This Page",
+        mcpBadge: "JAM.DEV MCP ALTERNATIVE · 0 RUNTIME DEPS",
+        mcpTitle: "Standard Local MCP Server (Claude Code · Cursor)",
+        mcpDesc: "Connect Claude Code, Cursor, Windsurf, or Codex directly to your local .reprosnap/latest/ captures via stdio JSON-RPC 2.0 (protocol 2025-03-26) — 4 tools + 2 resources at $0 cloud cost.",
+        copyMcpBtn: "Copy .mcp.json Config",
+        viewMcpSrcBtn: "Inspect MCP Source ↗",
         pricingTitle: "Simple, Honest Developer Pricing",
         pricingSub: "Everything you need for local debugging is free forever and MIT open source.",
         roiTitle: "Team QA Cost & Privacy Savings Calculator",
@@ -701,7 +776,7 @@
         ctaDemo: "10초 라이브 버그 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "37/37 통과",
+        m3Val: "43/43 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -757,6 +832,20 @@
         cmpR5Rs: "activeTab 최소 권한(<all_urls> 없음) · MIT 무료",
         cmpR5Cloud: "광범위 호스트 권한 · 좌석당 구독 SaaS",
         cmpR5Manual: "기본 내장 · 제보 피로도 높음",
+        b2bTitle: "무설치 클라이언트 위젯 & 로컬 MCP 서버 (B2B 즉시 도입)",
+        b2bSub: "Marker.io($149/월)·Jam.dev($14/석/월)의 가장 큰 불만 두 가지 — 비개발 고객의 확장 설치 거부감과 Claude Code·Cursor 직접 연동 — 을 $0 로컬 구조로 해결합니다.",
+        widgetBadge: "MARKER.IO 대체 · 1줄 삽입 위젯",
+        widgetTitle: "확장 설치 없는 클라이언트 버그 위젯 (widget.js)",
+        widgetDesc: "스테이징·QA 사이트에 <script> 1줄만 넣으세요. 고객·PM이 화면의 문제 영역을 직접 찍고 8종 로컬 마스킹 + GitHub/Linear/Webhook으로 즉시 제보합니다(외부 클라우드 0).",
+        widgetRepoLabel: "GitHub 저장소 (owner/repo)",
+        widgetPosLabel: "표시 위치",
+        copyWidgetBtn: "1줄 삽입 코드 복사",
+        previewWidgetBtn: "이 페이지에서 위젯 바로 체험",
+        mcpBadge: "JAM.DEV MCP 대체 · 의존성 0개",
+        mcpTitle: "표준 로컬 MCP 서버 (Claude Code · Cursor)",
+        mcpDesc: "stdio JSON-RPC 2.0(프로토콜 2025-03-26)으로 로컬 .reprosnap/latest/ 캡처를 AI 에이전트에 직접 연결합니다(도구 4종 + 리소스 2종 · 클라우드 비용 $0).",
+        copyMcpBtn: ".mcp.json 설정 복사",
+        viewMcpSrcBtn: "MCP 소스 보기 ↗",
         pricingTitle: "단순하고 투명한 가격 정책",
         pricingSub: "로컬 디버깅의 모든 핵심 기능은 MIT 오픈소스로 평생 무료입니다.",
         roiTitle: "팀 QA 비용·보안 절감 계산기",
@@ -1087,6 +1176,7 @@
       themeBtn.setAttribute("aria-label", lang === "ko" ? "라이트/다크 테마 전환" : "Toggle light or dark theme");
       renderSim();
       renderRoi();
+      renderWidgetEmbed();
     }
 
     function applyTheme(theme) {
@@ -1144,6 +1234,75 @@
       renderSim();
       showLandingToast(lang === "ko" ? "입력을 비웠습니다." : "Input cleared.");
     });
+    function renderWidgetEmbed() {
+      const repoRaw = (document.getElementById("widgetRepoInput")?.value || "").trim();
+      const safeRepo = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repoRaw) && !repoRaw.includes("..")
+        ? repoRaw
+        : "your-org/your-app";
+      const pos = document.getElementById("widgetPosSelect")?.value === "bottom-left" ? "bottom-left" : "bottom-right";
+      const snippet = [
+        `<script src="https://jungkyuyang.github.io/reprosnap/widget.js"`,
+        `        data-repo="${safeRepo}"`,
+        `        data-position="${pos}"><\/script>`
+      ].join("\n");
+      const codeEl = document.getElementById("widgetEmbedCode");
+      if (codeEl) codeEl.textContent = snippet;
+    }
+
+    ["widgetRepoInput", "widgetPosSelect"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", renderWidgetEmbed);
+        el.addEventListener("change", renderWidgetEmbed);
+      }
+    });
+
+    document.getElementById("copyWidgetBtn")?.addEventListener("click", async () => {
+      const txt = document.getElementById("widgetEmbedCode")?.textContent || "";
+      try {
+        await navigator.clipboard.writeText(txt);
+        showLandingToast(lang === "ko" ? "1줄 위젯 삽입 코드를 복사했습니다 ✓" : "Copied 1-line widget embed ✓");
+      } catch {
+        showLandingToast(lang === "ko" ? "위 코드 블록을 선택해 Ctrl+C로 복사하세요." : "Select the snippet and press Ctrl+C.");
+      }
+    });
+
+    document.getElementById("copyMcpBtn")?.addEventListener("click", async () => {
+      const txt = document.getElementById("mcpConfigCode")?.textContent || "";
+      try {
+        await navigator.clipboard.writeText(txt);
+        showLandingToast(lang === "ko" ? ".mcp.json 설정을 복사했습니다 ✓" : "Copied .mcp.json config ✓");
+      } catch {
+        showLandingToast(lang === "ko" ? "위 설정을 선택해 Ctrl+C로 복사하세요." : "Select the config and press Ctrl+C.");
+      }
+    });
+
+    document.getElementById("previewWidgetBtn")?.addEventListener("click", () => {
+      if (window.ReproSnapWidget && typeof window.ReproSnapWidget.open === "function") {
+        window.ReproSnapWidget.open();
+        showLandingToast(lang === "ko" ? "실제 무설치 위젯이 열렸습니다!" : "Live zero-install widget opened!");
+        return;
+      }
+      const repoRaw = (document.getElementById("widgetRepoInput")?.value || "").trim();
+      const safeRepo = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repoRaw) && !repoRaw.includes("..")
+        ? repoRaw
+        : "jungkyuYang/reprosnap";
+      const pos = document.getElementById("widgetPosSelect")?.value === "bottom-left" ? "bottom-left" : "bottom-right";
+      const s = document.createElement("script");
+      s.src = "widget.js";
+      s.dataset.reprosnapWidget = "true";
+      s.dataset.repo = safeRepo;
+      s.dataset.position = pos;
+      s.dataset.lang = lang;
+      s.onload = () => {
+        if (window.ReproSnapWidget && typeof window.ReproSnapWidget.open === "function") {
+          window.ReproSnapWidget.open();
+        }
+        showLandingToast(lang === "ko" ? "실제 무설치 위젯(widget.js)이 페이지에 로드되었습니다 ✓" : "Live widget.js mounted on this page ✓");
+      };
+      document.body.appendChild(s);
+    });
+
     ["roiSeats", "roiBugs", "roiTool"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {

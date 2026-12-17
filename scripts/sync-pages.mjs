@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const root = process.cwd();
 const checkOnly = process.argv.includes('--check');
-const PAGES = ['index.html', 'privacy.html'];
+const PAGES = ['index.html', 'privacy.html', 'widget.js'];
 
 let drifted = [];
 for (const file of PAGES) {

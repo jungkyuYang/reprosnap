@@ -3,9 +3,15 @@
   "version": "0.3.6",
   "private": true,
   "type": "module",
+  "bin": {
+    "reprosnap-bridge": "./bin/reprosnap-bridge.mjs",
+    "reprosnap-mcp": "./bin/reprosnap-mcp.mjs"
+  },
   "description": "One-click Chrome MV3 bug capture to AI-Agent-ready context bundle & executable Playwright repro spec (zero AI token cost).",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
+    "bridge": "node bin/reprosnap-bridge.mjs",
+    "mcp": "node bin/reprosnap-mcp.mjs",
     "build:pages": "node scripts/sync-pages.mjs",
     "check:pages": "node scripts/sync-pages.mjs --check",
     "pack": "node scripts/pack-cws.mjs"

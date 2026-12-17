@@ -1,0 +1,602 @@
+/**
+ * ReproSnap Zero-Install Client Bug Widget v0.3.6 (MIT · 0 Dependencies · 100% Local-First)
+ * Drop 1 line onto any staging/QA site so clients, PMs, and QA can report bugs without
+ * installing a browser extension or uploading secrets to a third-party SaaS cloud.
+ *
+ * Usage:
+ *   <script src="https://jungkyuyang.github.io/reprosnap/widget.js"
+ *           data-repo="your-org/your-app"
+ *           data-webhook="https://your-internal-hook.example.com/repro"
+ *           data-position="bottom-right"></script>
+ */
+(function initReproSnapWidget(globalScope) {
+  "use strict";
+  if (!globalScope || typeof document === "undefined") return;
+  if (globalScope.ReproSnapWidget && globalScope.ReproSnapWidget.__mounted) return;
+
+  const REDACT_PATTERNS = [
+    { regex: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, replacement: "Bearer [REDACTED]" },
+    { regex: /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, replacement: "Basic [REDACTED]" },
+    { regex: /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi, replacement: "$1[REDACTED_CREDS]@" },
+    { regex: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, replacement: "[REDACTED_JWT]" },
+    {
+      regex:
+        /\b(?:sk-(?:proj-|svcacct-|ant-api\d+-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|pk|rk)_(?:live|test|proj)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g,
+      replacement: "[REDACTED_API_KEY]",
+    },
+    {
+      regex:
+        /([?&#](?:token|id_token|access_token|refresh_token|api_?key|secret|password|passwd|auth|code|session|session_id|sid|key|client_secret|jwt|csrf|sig|x-amz-signature|x-amz-security-token|x-amz-credential)=)[^&#\s]+/gi,
+      replacement: "$1[REDACTED]",
+    },
+    {
+      regex:
+        /("(?:password|passwd|secret|token|access_token|accessToken|refresh_token|refreshToken|id_token|idToken|client_secret|clientSecret|session_id|sessionId|private_key|privateKey|apiKey|api_key|authorization|cookie|csrf|creditCard|cvv|ssn|otp)"\s*:\s*")[^"]+(")/gi,
+      replacement: "$1[REDACTED]$2",
+    },
+    { regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: "[REDACTED_EMAIL]" },
+  ];
+
+  function sanitizeWithCount(input) {
+    let text = String(input == null ? "" : input);
+    let count = 0;
+    for (let i = 0; i < REDACT_PATTERNS.length; i++) {
+      const p = REDACT_PATTERNS[i];
+      const m = text.match(p.regex);
+      if (m) {
+        count += m.length;
+        text = text.replace(p.regex, p.replacement);
+      }
+    }
+    return { text, count };
+  }
+
+  function sanitize(input) {
+    return sanitizeWithCount(input).text;
+  }
+
+  function validateRepo(repo) {
+    const clean = String(repo || "").trim();
+    if (!clean) return "";
+    return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(clean) && !clean.includes("..") ? clean : "";
+  }
+
+  function validateWebhook(urlStr) {
+    const clean = String(urlStr || "").trim();
+    if (!clean) return "";
+    try {
+      const u = new URL(clean);
+      if (u.protocol === "https:") return u.toString();
+      if (u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
+        return u.toString();
+      }
+      return "";
+    } catch {
+      return "";
+    }
+  }
+
+  function resolveConfig() {
+    const script =
+      document.currentScript ||
+      document.querySelector('script[src*="widget.js"][data-reprosnap], script[src*="reprosnap/widget.js"], script[data-reprosnap-widget]');
+    const ds = (script && script.dataset) || {};
+    const pos = ds.position === "bottom-left" ? "bottom-left" : "bottom-right";
+    const docLang = (document.documentElement && document.documentElement.lang) || "";
+    const lang = ds.lang === "ko" || ds.lang === "en" ? ds.lang : docLang.toLowerCase().startsWith("ko") ? "ko" : "en";
+    return {
+      repo: validateRepo(ds.repo || ""),
+      webhook: validateWebhook(ds.webhook || ""),
+      position: pos,
+      label: String(ds.label || (lang === "ko" ? "버그 제보" : "Report Bug")).slice(0, 32),
+      lang,
+    };
+  }
+
+  const config = resolveConfig();
+  const state = {
+    consoleErrors: [],
+    failedRequests: [],
+    clickTrail: [],
+    pickedElement: null,
+    activeTab: "md",
+    isOpen: false,
+    isPicking: false,
+  };
+
+  function pushBounded(arr, item, max) {
+    arr.push(item);
+    if (arr.length > max) arr.splice(0, arr.length - max);
+  }
+
+  function describeElement(el) {
+    if (!el || el.nodeType !== 1) return null;
+    const tag = el.tagName.toLowerCase();
+    const testId = el.getAttribute("data-testid") || el.getAttribute("data-test-id");
+    const aria = el.getAttribute("aria-label");
+    const role = el.getAttribute("role") || (tag === "button" ? "button" : tag === "a" ? "link" : "");
+    const rawText = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    const id = el.id ? "#" + el.id : "";
+    let selector = tag + id;
+    let pwLocator = `page.locator(${JSON.stringify(selector)})`;
+    if (testId) {
+      selector = `[data-testid="${testId}"]`;
+      pwLocator = `page.getByTestId(${JSON.stringify(sanitize(testId))})`;
+    } else if (role && (aria || rawText)) {
+      const name = sanitize(aria || rawText);
+      pwLocator = `page.getByRole(${JSON.stringify(role)}, { name: ${JSON.stringify(name)} })`;
+    } else if (aria) {
+      pwLocator = `page.getByLabel(${JSON.stringify(sanitize(aria))})`;
+    }
+    const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+    return {
+      tag,
+      selector: sanitize(selector),
+      label: sanitize(aria || rawText || tag).slice(0, 80),
+      pwLocator,
+      rect: rect ? { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) } : null,
+    };
+  }
+
+  // Passive capture hooks (console.error, window error, unhandledrejection, fetch, click trail)
+  const origConsoleError = console.error;
+  console.error = function patchedConsoleError() {
+    try {
+      const msg = Array.prototype.slice
+        .call(arguments)
+        .map((a) => (typeof a === "string" ? a : a && a.message ? a.message : JSON.stringify(a)))
+        .join(" ")
+        .slice(0, 500);
+      pushBounded(state.consoleErrors, { at: new Date().toISOString(), kind: "console.error", message: sanitize(msg) }, 25);
+    } catch {}
+    return origConsoleError.apply(console, arguments);
+  };
+
+  function onWindowError(ev) {
+    pushBounded(
+      state.consoleErrors,
+      { at: new Date().toISOString(), kind: "window.error", message: sanitize(ev && ev.message ? ev.message : "Uncaught error").slice(0, 500) },
+      25
+    );
+  }
+  function onUnhandledRejection(ev) {
+    const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Unhandled promise rejection";
+    pushBounded(state.consoleErrors, { at: new Date().toISOString(), kind: "unhandledrejection", message: sanitize(reason).slice(0, 500) }, 25);
+  }
+  globalScope.addEventListener("error", onWindowError);
+  globalScope.addEventListener("unhandledrejection", onUnhandledRejection);
+
+  const origFetch = typeof globalScope.fetch === "function" ? globalScope.fetch.bind(globalScope) : null;
+  if (origFetch) {
+    globalScope.fetch = function patchedFetch(input, init) {
+      const url = typeof input === "string" ? input : input && input.url ? input.url : "";
+      const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+      const started = Date.now();
+      return origFetch(input, init).then(
+        (res) => {
+          if (res && res.status >= 400) {
+            pushBounded(
+              state.failedRequests,
+              {
+                at: new Date().toISOString(),
+                method,
+                status: res.status,
+                url: sanitize(url),
+                durationMs: Date.now() - started,
+              },
+              25
+            );
+          }
+          return res;
+        },
+        (err) => {
+          pushBounded(
+            state.failedRequests,
+            {
+              at: new Date().toISOString(),
+              method,
+              status: 0,
+              url: sanitize(url),
+              error: sanitize(err && err.message ? err.message : "Network error").slice(0, 200),
+              durationMs: Date.now() - started,
+            },
+            25
+          );
+          throw err;
+        }
+      );
+    };
+  }
+
+  let hostEl = null;
+  function onDocClick(ev) {
+    if (!ev || !ev.target) return;
+    if (hostEl && (ev.target === hostEl || hostEl.contains(ev.target))) return;
+    if (state.isPicking) return;
+    const desc = describeElement(ev.target);
+    if (desc) {
+      pushBounded(state.clickTrail, { at: new Date().toISOString(), action: "click", ...desc }, 12);
+    }
+  }
+  document.addEventListener("click", onDocClick, true);
+
+  function collectRetroactiveFailures() {
+    const out = [];
+    try {
+      if (typeof performance !== "undefined" && typeof performance.getEntriesByType === "function") {
+        const entries = performance.getEntriesByType("resource") || [];
+        for (let i = Math.max(0, entries.length - 40); i < entries.length; i++) {
+          const e = entries[i];
+          if ((e.initiatorType === "fetch" || e.initiatorType === "xmlhttprequest") && Number(e.responseStatus) >= 400) {
+            out.push({
+              method: "FETCH",
+              status: Number(e.responseStatus),
+              url: sanitize(e.name),
+              durationMs: Math.round(Number(e.duration) || 0),
+              retroactive: true,
+            });
+          }
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  function buildBundle(noteText) {
+    const noteClean = sanitizeWithCount(noteText || "");
+    const safeUrl = sanitize(location.href);
+    const safeTitle = sanitize(document.title || "");
+    const allFailed = state.failedRequests.length ? state.failedRequests : collectRetroactiveFailures();
+    const picked = state.pickedElement;
+
+    const mdLines = [
+      `# Client Bug Report (ReproSnap Zero-Install Widget v0.3.6)`,
+      ``,
+      `- **Page**: ${safeTitle ? safeTitle + " — " : ""}${safeUrl}`,
+      `- **Viewport**: ${window.innerWidth}×${window.innerHeight}`,
+      ...(noteClean.text.trim() ? [`- **Reporter Note**: ${noteClean.text.trim()}`] : []),
+      ...(picked
+        ? [
+            `- **Highlighted Element**: \`${picked.selector}\` (${picked.label}) at (${picked.rect ? `${picked.rect.x},${picked.rect.y} ${picked.rect.w}×${picked.rect.h}` : "n/a"})`,
+          ]
+        : []),
+      `- **Privacy**: 100% locally redacted before export (zero vendor cloud)`,
+      ``,
+      `## 1. Console & Runtime Errors (${state.consoleErrors.length})`,
+      ...(state.consoleErrors.length
+        ? state.consoleErrors.map((e, i) => `${i + 1}. \`[${e.kind}]\` ${e.message}`)
+        : [`- None captured in current session.`]),
+      ``,
+      `## 2. Failed Network Requests (${allFailed.length})`,
+      ...(allFailed.length
+        ? allFailed.map((r, i) => `${i + 1}. \`[${r.method} ${r.status}]\` ${r.url} (${r.durationMs}ms)${r.error ? ` — ${r.error}` : ""}`)
+        : [`- None captured in current session.`]),
+      ``,
+      `## 3. Recent Interaction Trail (${state.clickTrail.length})`,
+      ...(state.clickTrail.length
+        ? state.clickTrail.map((c, i) => `${i + 1}. Click \`${c.selector}\` ("${c.label}")`)
+        : [`- No interactions recorded before opening widget.`]),
+    ];
+
+    const pwSteps = state.clickTrail.slice(-6).map((c) => `  await ${c.pwLocator}.click();`);
+    if (picked) {
+      pwSteps.push(`  await expect(${picked.pwLocator}).toBeVisible();`);
+    }
+
+    const pwLines = [
+      `import { test, expect } from '@playwright/test';`,
+      ``,
+      `test('client bug report (ReproSnap Widget Zero-Leak)', async ({ page }) => {`,
+      `  const consoleErrors: string[] = [];`,
+      `  const failedResponses: string[] = [];`,
+      `  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });`,
+      `  page.on('response', (r) => { if (r.status() >= 400) failedResponses.push(\`\${r.status()} \${r.url()}\`); });`,
+      ``,
+      `  await page.goto(${JSON.stringify(safeUrl)}, { waitUntil: 'domcontentloaded' });`,
+      ...(pwSteps.length ? pwSteps : [`  // Trigger reported issue on this route`]),
+      ``,
+      `  expect(consoleErrors).toEqual([]);`,
+      `  expect(failedResponses).toEqual([]);`,
+      `});`,
+    ];
+
+    const md = mdLines.join("\n");
+    const pw = pwLines.join("\n");
+    const redactedTotal = noteClean.count + (md.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
+    return {
+      md,
+      pw,
+      redactedTotal,
+      summary: {
+        errors: state.consoleErrors.length,
+        failedRequests: allFailed.length,
+        clicks: state.clickTrail.length,
+        hasPickedElement: Boolean(picked),
+      },
+    };
+  }
+
+  // Mount isolated Shadow DOM UI
+  hostEl = document.createElement("div");
+  hostEl.id = "reprosnap-widget-host";
+  hostEl.setAttribute("data-reprosnap-widget", "true");
+  const shadow = hostEl.attachShadow({ mode: "open" });
+
+  const isKo = config.lang === "ko";
+  const T = {
+    trigger: config.label,
+    title: isKo ? "ReproSnap 무설치 버그 제보" : "ReproSnap Bug Report",
+    sub: isKo ? "100% 로컬 민감정보 마스킹 · 외부 클라우드 전송 없음" : "100% local secret redaction · Zero third-party cloud",
+    pickBtn: isKo ? "🎯 문제 영역 선택" : "🎯 Pick Element",
+    pickingHint: isKo ? "화면에서 문제가 있는 요소를 클릭하세요 (ESC 취소)" : "Click any broken element on the page (ESC to cancel)",
+    notePlaceholder: isKo ? "어떤 문제가 발생했나요? (이메일·토큰 입력 시 자동 마스킹)" : "What broke? (Emails & tokens are automatically redacted)",
+    copyMd: isKo ? "AI 리포트 복사" : "Copy Report (.md)",
+    copyPw: isKo ? "Playwright 복사" : "Copy .spec.ts",
+    openGh: isKo ? "GitHub 이슈 초안" : "GitHub Issue",
+    openLinear: isKo ? "Linear 이슈 초안" : "Linear Issue",
+    sendHook: isKo ? "팀 Webhook 전송" : "Send to Webhook",
+    copied: isKo ? "복사 완료 ✓" : "Copied ✓",
+    close: isKo ? "닫기" : "Close",
+  };
+
+  const posCss = config.position === "bottom-left" ? "left:18px;" : "right:18px;";
+  shadow.innerHTML = `
+    <style>
+      :host { all: initial; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      .rs-fab {
+        position: fixed; bottom: 18px; ${posCss} z-index: 2147483646;
+        display: inline-flex; align-items: center; gap: 8px;
+        min-height: 44px; padding: 10px 16px; border-radius: 999px;
+        border: 1px solid #334155; background: #0f172a; color: #f8fafc;
+        font-size: 13px; font-weight: 700; cursor: pointer;
+        box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+      }
+      .rs-fab:hover { background: #1e293b; }
+      .rs-dot { width: 10px; height: 10px; border-radius: 999px; background: #ff453a; display: inline-block; }
+      .rs-panel {
+        position: fixed; bottom: 72px; ${posCss} z-index: 2147483647;
+        width: min(390px, calc(100vw - 24px)); max-height: min(620px, calc(100vh - 96px));
+        overflow-y: auto; border-radius: 14px; border: 1px solid #334155;
+        background: #0b101b; color: #f8fafc; padding: 16px;
+        box-shadow: 0 18px 44px rgba(0,0,0,0.5); display: none; gap: 10px;
+      }
+      .rs-panel[data-open="true"] { display: grid; }
+      .rs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+      .rs-head h3 { margin: 0; font-size: 15px; }
+      .rs-head p { margin: 2px 0 0; font-size: 11.5px; color: #94a3b8; }
+      .rs-close {
+        min-width: 34px; min-height: 34px; border-radius: 8px; border: 1px solid #334155;
+        background: #111827; color: #f8fafc; cursor: pointer; font-weight: 700;
+      }
+      .rs-chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+      .rs-chip { padding: 3px 8px; border-radius: 999px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+      .rs-note {
+        width: 100%; min-height: 68px; padding: 8px 10px; border-radius: 8px;
+        border: 1px solid #334155; background: #060911; color: #f8fafc;
+        font: inherit; font-size: 13px; resize: vertical;
+      }
+      .rs-row { display: flex; gap: 6px; flex-wrap: wrap; }
+      .rs-btn {
+        min-height: 38px; padding: 6px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
+        border: 1px solid #475569; background: #111827; color: #f8fafc; cursor: pointer; text-decoration: none;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .rs-btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+      .rs-btn.active { background: #2563eb; border-color: #2563eb; }
+      .rs-pre {
+        margin: 0; padding: 10px; border-radius: 8px; border: 1px solid #1e293b;
+        background: #05070c; color: #e2e8f0; font-size: 11.5px; line-height: 1.45;
+        max-height: 170px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+      }
+      .rs-status { font-size: 11.5px; color: #86efac; min-height: 16px; }
+    </style>
+    <button type="button" class="rs-fab" id="rsFab" aria-expanded="false">
+      <span class="rs-dot" aria-hidden="true"></span>
+      <span>${T.trigger}</span>
+    </button>
+    <section class="rs-panel" id="rsPanel" role="dialog" aria-label="${T.title}" data-open="false">
+      <div class="rs-head">
+        <div>
+          <h3>${T.title}</h3>
+          <p>${T.sub}</p>
+        </div>
+        <button type="button" class="rs-close" id="rsClose" aria-label="${T.close}">×</button>
+      </div>
+      <div class="rs-chips" id="rsChips"></div>
+      <div class="rs-row">
+        <button type="button" class="rs-btn" id="rsPickBtn">${T.pickBtn}</button>
+        <button type="button" class="rs-btn active" id="rsTabMd">.md</button>
+        <button type="button" class="rs-btn" id="rsTabPw">.spec.ts</button>
+      </div>
+      <textarea class="rs-note" id="rsNote" placeholder="${T.notePlaceholder}"></textarea>
+      <pre class="rs-pre" id="rsPreview"></pre>
+      <div class="rs-row">
+        <button type="button" class="rs-btn primary" id="rsCopyBtn">${T.copyMd}</button>
+        ${config.repo ? `<a class="rs-btn" id="rsGhLink" target="_blank" rel="noopener noreferrer">${T.openGh}</a>` : ""}
+        <a class="rs-btn" id="rsLinearLink" target="_blank" rel="noopener noreferrer">${T.openLinear}</a>
+        ${config.webhook ? `<button type="button" class="rs-btn" id="rsWebhookBtn">${T.sendHook}</button>` : ""}
+      </div>
+      <div class="rs-status" id="rsStatus" role="status" aria-live="polite"></div>
+    </section>
+  `;
+
+  const fab = shadow.getElementById("rsFab");
+  const panel = shadow.getElementById("rsPanel");
+  const closeBtn = shadow.getElementById("rsClose");
+  const pickBtn = shadow.getElementById("rsPickBtn");
+  const tabMd = shadow.getElementById("rsTabMd");
+  const tabPw = shadow.getElementById("rsTabPw");
+  const noteEl = shadow.getElementById("rsNote");
+  const previewEl = shadow.getElementById("rsPreview");
+  const chipsEl = shadow.getElementById("rsChips");
+  const copyBtn = shadow.getElementById("rsCopyBtn");
+  const ghLink = shadow.getElementById("rsGhLink");
+  const linearLink = shadow.getElementById("rsLinearLink");
+  const webhookBtn = shadow.getElementById("rsWebhookBtn");
+  const statusEl = shadow.getElementById("rsStatus");
+
+  let highlightBox = null;
+  function clearPicker() {
+    state.isPicking = false;
+    if (highlightBox && highlightBox.parentNode) highlightBox.parentNode.removeChild(highlightBox);
+    highlightBox = null;
+    document.removeEventListener("mousemove", onPickMove, true);
+    document.removeEventListener("click", onPickClick, true);
+    document.removeEventListener("keydown", onPickKey, true);
+  }
+  function onPickMove(ev) {
+    if (!state.isPicking || !ev.target || ev.target === hostEl || hostEl.contains(ev.target)) return;
+    if (!highlightBox) {
+      highlightBox = document.createElement("div");
+      highlightBox.style.cssText =
+        "position:fixed;pointer-events:none;z-index:2147483645;border:2px solid #ff453a;background:rgba(255,69,58,0.12);border-radius:4px;";
+      document.body.appendChild(highlightBox);
+    }
+    const r = ev.target.getBoundingClientRect();
+    highlightBox.style.left = r.left + "px";
+    highlightBox.style.top = r.top + "px";
+    highlightBox.style.width = r.width + "px";
+    highlightBox.style.height = r.height + "px";
+  }
+  function onPickClick(ev) {
+    if (!state.isPicking) return;
+    if (ev.target === hostEl || hostEl.contains(ev.target)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    state.pickedElement = describeElement(ev.target);
+    clearPicker();
+    openPanel();
+    statusEl.textContent = isKo
+      ? `요소 선택됨: ${state.pickedElement.selector}`
+      : `Element attached: ${state.pickedElement.selector}`;
+  }
+  function onPickKey(ev) {
+    if (ev.key === "Escape") {
+      clearPicker();
+      openPanel();
+    }
+  }
+
+  function render() {
+    const bundle = buildBundle(noteEl.value);
+    const activeText = state.activeTab === "pw" ? bundle.pw : bundle.md;
+    previewEl.textContent = activeText;
+    copyBtn.textContent = state.activeTab === "pw" ? T.copyPw : T.copyMd;
+    chipsEl.innerHTML = [
+      `<span class="rs-chip">${isKo ? "콘솔" : "Errors"}: ${bundle.summary.errors}</span>`,
+      `<span class="rs-chip">${isKo ? "실패 API" : "Failed API"}: ${bundle.summary.failedRequests}</span>`,
+      `<span class="rs-chip">${isKo ? "클릭" : "Clicks"}: ${bundle.summary.clicks}</span>`,
+      ...(bundle.summary.hasPickedElement ? [`<span class="rs-chip">🎯 ${state.pickedElement.selector}</span>`] : []),
+    ].join("");
+
+    const issueTitle = `[Bug] ${sanitize(document.title || location.pathname).slice(0, 60)}`;
+    const issueBody = bundle.md.slice(0, 3500);
+    if (ghLink && config.repo) {
+      ghLink.href = `https://github.com/${config.repo}/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
+    }
+    if (linearLink) {
+      linearLink.href = `https://linear.app/new?title=${encodeURIComponent(issueTitle)}&description=${encodeURIComponent(issueBody)}`;
+    }
+  }
+
+  function openPanel() {
+    state.isOpen = true;
+    panel.setAttribute("data-open", "true");
+    fab.setAttribute("aria-expanded", "true");
+    render();
+  }
+  function closePanel() {
+    state.isOpen = false;
+    panel.setAttribute("data-open", "false");
+    fab.setAttribute("aria-expanded", "false");
+  }
+
+  fab.addEventListener("click", () => (state.isOpen ? closePanel() : openPanel()));
+  closeBtn.addEventListener("click", closePanel);
+  noteEl.addEventListener("input", render);
+  tabMd.addEventListener("click", () => {
+    state.activeTab = "md";
+    tabMd.classList.add("active");
+    tabPw.classList.remove("active");
+    render();
+  });
+  tabPw.addEventListener("click", () => {
+    state.activeTab = "pw";
+    tabPw.classList.add("active");
+    tabMd.classList.remove("active");
+    render();
+  });
+  pickBtn.addEventListener("click", () => {
+    closePanel();
+    state.isPicking = true;
+    statusEl.textContent = T.pickingHint;
+    document.addEventListener("mousemove", onPickMove, true);
+    document.addEventListener("click", onPickClick, true);
+    document.addEventListener("keydown", onPickKey, true);
+  });
+  copyBtn.addEventListener("click", async () => {
+    const bundle = buildBundle(noteEl.value);
+    const out = state.activeTab === "pw" ? bundle.pw : bundle.md;
+    try {
+      await navigator.clipboard.writeText(out);
+      statusEl.textContent = `${T.copied} (${bundle.redactedTotal} ${isKo ? "건 마스킹" : "redacted"})`;
+    } catch {
+      statusEl.textContent = isKo ? "미리보기 텍스트를 직접 복사해 주세요." : "Select preview text and press Ctrl+C.";
+    }
+  });
+  if (webhookBtn && config.webhook && origFetch) {
+    webhookBtn.addEventListener("click", async () => {
+      const bundle = buildBundle(noteEl.value);
+      statusEl.textContent = isKo ? "전송 중..." : "Sending...";
+      try {
+        const res = await origFetch(config.webhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source: "reprosnap-widget",
+            version: "0.3.6",
+            markdown: bundle.md,
+            playwright: bundle.pw,
+            summary: bundle.summary,
+          }),
+        });
+        statusEl.textContent = res.ok
+          ? (isKo ? "팀 Webhook 전송 완료 ✓" : "Sent to team webhook ✓")
+          : `HTTP ${res.status}`;
+      } catch {
+        statusEl.textContent = isKo ? "Webhook 전송 실패 (CORS/네트워크 확인)" : "Webhook failed (check CORS/network)";
+      }
+    });
+  }
+
+  function mount() {
+    if (!document.body) {
+      document.addEventListener("DOMContentLoaded", mount, { once: true });
+      return;
+    }
+    if (!hostEl.parentNode) document.body.appendChild(hostEl);
+  }
+  mount();
+
+  globalScope.ReproSnapWidget = {
+    __mounted: true,
+    version: "0.3.6",
+    open: openPanel,
+    close: closePanel,
+    getBundle: () => buildBundle(noteEl ? noteEl.value : ""),
+    sanitize,
+    validateRepo,
+    validateWebhook,
+    destroy: () => {
+      clearPicker();
+      if (hostEl && hostEl.parentNode) hostEl.parentNode.removeChild(hostEl);
+      globalScope.removeEventListener("error", onWindowError);
+      globalScope.removeEventListener("unhandledrejection", onUnhandledRejection);
+      document.removeEventListener("click", onDocClick, true);
+      if (origFetch) globalScope.fetch = origFetch;
+      console.error = origConsoleError;
+      delete globalScope.ReproSnapWidget;
+    },
+  };
+})(typeof window !== "undefined" ? window : globalThis);
