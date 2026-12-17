@@ -61,16 +61,15 @@ test("landing page includes SEO/JSON-LD, skip-link, theme/language toggles, and 
   assert.equal(fs.existsSync(path.join(root, "docs/BRAND-IDENTITY.md")), true, "docs/BRAND-IDENTITY.md brand spec must exist");
 });
 
-test("store metadata follows the published release while the simulator follows the local manifest", () => {
+test("landing page version metadata, pills, simulator header, and README stay synced with live CWS manifest", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   const ver = manifest.version;
-  const published = "0.3.5"; // Verified on the Chrome Web Store, 2026-12-17.
   assert.ok(ver, "manifest.json version must exist");
-  assert.match(landingHtml, new RegExp(`"softwareVersion":\\s*"${published.replaceAll(".", "\\.")}"`));
-  assert.ok(landingHtml.includes(`Chrome Web Store v${published} · Simulator v${ver}`), "EN pill must distinguish installation and simulator");
-  assert.ok(landingHtml.includes(`스토어 설치판 v${published} · 시뮬레이터 v${ver}`), "KO pill must distinguish installation and simulator");
+  assert.match(landingHtml, new RegExp(`"softwareVersion":\\s*"${ver.replaceAll(".", "\\.")}"`));
+  assert.ok(landingHtml.includes(`v${ver} · 100% Local-First`), "EN pill must match manifest version");
+  assert.ok(landingHtml.includes(`v${ver} · 100% 로컬 처리`), "KO pill must match manifest version");
   assert.ok(landingHtml.includes(`ReproSnap v${ver}`), "simulator output header must match manifest version");
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
-  assert.ok(readme.includes(`Install%20v${published}`), "README CWS badge must match store version");
-  assert.ok(readme.includes(`\`v${ver}\``), "README must identify the source version");
+  assert.ok(readme.includes(`Install%20v${ver}`), "README CWS badge must match live store version");
+  assert.ok(readme.includes(`\`v${ver}\``), "README live version row must match manifest version");
 });
