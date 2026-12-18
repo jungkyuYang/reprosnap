@@ -59,13 +59,13 @@ Non-technical clients and PMs don't want to install a Chrome extension. Drop **1
 ```
 
 ## Standard Local MCP Server (Claude Code · Cursor · Codex)
-Connect your AI coding agent directly to `.reprosnap/latest/` captures via zero-dependency stdio JSON-RPC 2.0 (`protocolVersion: "2025-03-26"`):
+Connect your AI coding agent directly to `.reprosnap/latest/` captures via zero-dependency stdio JSON-RPC 2.0 (`protocolVersion: "2025-03-26"`) — **no repo clone required**:
 ```json
 {
   "mcpServers": {
     "reprosnap": {
-      "command": "node",
-      "args": ["bin/reprosnap-mcp.mjs"]
+      "command": "npx",
+      "args": ["-y", "--package=github:jungkyuYang/reprosnap", "reprosnap-mcp"]
     }
   }
 }
@@ -73,9 +73,9 @@ Connect your AI coding agent directly to `.reprosnap/latest/` captures via zero-
 Exposes 4 tools (`get_latest_bug_report`, `get_playwright_repro`, `get_bug_snapshot`, `sanitize_raw_log`) and 2 resources (`reprosnap://latest/report`, `reprosnap://latest/playwright`).
 
 ## Local Zero-Copy Bridge (Optional)
-Run the local bridge inside your project so 1 click in ReproSnap writes `.reprosnap/latest/bug-context.md` and `.reprosnap/latest/repro.spec.ts` directly for your coding agent (and MCP server):
+Run the local bridge inside your project (zero clone) so 1 click in ReproSnap writes `.reprosnap/latest/bug-context.md` and `.reprosnap/latest/repro.spec.ts` directly for your coding agent (and MCP server):
 ```bash
-node bin/reprosnap-bridge.mjs
+npx -y --package=github:jungkyuYang/reprosnap reprosnap-bridge
 ```
 
 ## Run Automated Tests & Package for CWS

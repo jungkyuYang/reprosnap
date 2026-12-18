@@ -8,5 +8,5 @@
 - [Privacy Policy](https://jungkyuyang.github.io/reprosnap/privacy.html): 100% local in-browser processing; zero telemetry or session uploads.
 
 ## Agent & Developer Integrations
-- [GitHub Repository & Standard Local MCP Server (MIT)](https://github.com/jungkyuYang/reprosnap): Source code, zero-dependency stdio JSON-RPC 2.0 MCP server (`bin/reprosnap-mcp.mjs`, protocol `2025-03-26`, 4 tools + 2 resources), and loopback bridge (`bin/reprosnap-bridge.mjs`).
+- [GitHub Repository & Zero-Clone npx MCP Server (MIT)](https://github.com/jungkyuYang/reprosnap): Run `npx -y --package=github:jungkyuYang/reprosnap reprosnap-mcp` (stdio JSON-RPC 2.0, protocol `2025-03-26`, 4 tools + 2 resources, 0 runtime deps) and `npx -y --package=github:jungkyuYang/reprosnap reprosnap-bridge` without cloning.
 - [ReproWeb Agent Companion Node](https://reproweb-agent.vercel.app/): Open Agentic Web (A2A/MCP) diagnostic node interoperable with ReproSnap bundles.

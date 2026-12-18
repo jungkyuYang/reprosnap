@@ -1,19 +1,54 @@
 {
   "name": "reprosnap",
   "version": "0.3.6",
-  "private": true,
+  "license": "MIT",
+  "author": "Jungkyu Yang",
+  "homepage": "https://jungkyuyang.github.io/reprosnap/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jungkyuYang/reprosnap.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jungkyuYang/reprosnap/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "playwright",
+    "bug-report",
+    "debugging",
+    "ai-agent",
+    "claude-code",
+    "cursor",
+    "chrome-extension",
+    "redaction",
+    "privacy"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=18.18.0"
+  },
   "bin": {
     "reprosnap-bridge": "./bin/reprosnap-bridge.mjs",
     "reprosnap-mcp": "./bin/reprosnap-mcp.mjs"
   },
-  "description": "One-click Chrome MV3 bug capture to AI-Agent-ready context bundle & executable Playwright repro spec (zero AI token cost).",
+  "files": [
+    "bin/",
+    "src/core/",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "One-click Chrome MV3 bug capture to AI-Agent-ready context bundle, standard local MCP server, & executable Playwright repro spec (zero AI token cost).",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "bridge": "node bin/reprosnap-bridge.mjs",
     "mcp": "node bin/reprosnap-mcp.mjs",
     "build:pages": "node scripts/sync-pages.mjs",
     "check:pages": "node scripts/sync-pages.mjs --check",
-    "pack": "node scripts/pack-cws.mjs"
+    "pack": "node scripts/pack-cws.mjs",
+    "pack:npm": "npm pack --dry-run"
   }
 }

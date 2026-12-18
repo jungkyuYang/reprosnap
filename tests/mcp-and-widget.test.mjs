@@ -254,3 +254,20 @@ test("SEO/AEO JSON-LD stays synced with visible FAQ (7 Q&As), featureList, and s
   const sitemap = fs.readFileSync(path.join(root, "docs/sitemap.xml"), "utf8");
   assert.match(sitemap, /<lastmod>2026-12-17<\/lastmod>/);
 });
+
+test("package.json is npm/npx publish-ready with zero-clone bin entries and MIT LICENSE", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  assert.notEqual(pkg.private, true, "package.json must not be private for npx/npm distribution");
+  assert.equal(pkg.license, "MIT");
+  assert.ok(fs.existsSync(path.join(root, "LICENSE")), "LICENSE file must exist");
+  assert.ok(pkg.bin?.["reprosnap-mcp"], "bin.reprosnap-mcp must be declared");
+  assert.ok(pkg.bin?.["reprosnap-bridge"], "bin.reprosnap-bridge must be declared");
+  assert.ok(Array.isArray(pkg.files) && pkg.files.includes("bin/") && pkg.files.includes("src/core/"));
+  for (const binRel of Object.values(pkg.bin)) {
+    const abs = path.join(root, binRel);
+    assert.ok(fs.existsSync(abs), `bin file missing: ${binRel}`);
+    assert.ok(fs.readFileSync(abs, "utf8").startsWith("#!/usr/bin/env node"), `${binRel} must start with node shebang`);
+  }
+  const landingHtml = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
+  assert.match(landingHtml, /--package=github:jungkyuYang\/reprosnap/);
+});

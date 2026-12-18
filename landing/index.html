@@ -101,7 +101,7 @@
               "name": "How do I connect ReproSnap directly to Claude Code or Cursor via MCP?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Register node bin/reprosnap-mcp.mjs in your .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost."
+                "text": "Register npx -y --package=github:jungkyuYang/reprosnap reprosnap-mcp (zero clone) in your .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost."
               }
             }
           ]
@@ -589,8 +589,8 @@
             <pre id="mcpConfigCode" tabindex="0">{
   "mcpServers": {
     "reprosnap": {
-      "command": "node",
-      "args": ["bin/reprosnap-mcp.mjs"]
+      "command": "npx",
+      "args": ["-y", "--package=github:jungkyuYang/reprosnap", "reprosnap-mcp"]
     }
   }
 }</pre>
@@ -708,7 +708,7 @@
           </details>
           <details>
             <summary data-i18n="q7">How do I connect ReproSnap directly to Claude Code or Cursor via MCP?</summary>
-            <p data-i18n="a7">Register node bin/reprosnap-mcp.mjs in .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost.</p>
+            <p data-i18n="a7">Register npx -y --package=github:jungkyuYang/reprosnap reprosnap-mcp (zero clone) in .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost.</p>
           </details>
         </div>
       </section>
@@ -851,7 +851,7 @@
         q6: "Can clients or PMs report bugs without installing a Chrome extension?",
         a6: "Yes. Drop the 1-line Shadow DOM client widget (widget.js) on any staging or QA site for visual element picking, 8-pattern local redaction, Playwright .spec.ts export, and GitHub, Linear, or self-hosted HTTPS webhook delivery with zero vendor cloud.",
         q7: "How do I connect ReproSnap directly to Claude Code or Cursor via MCP?",
-        a7: "Register node bin/reprosnap-mcp.mjs in .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost.",
+        a7: "Register npx -y --package=github:jungkyuYang/reprosnap reprosnap-mcp (zero clone) in .mcp.json. The zero-dependency stdio JSON-RPC 2.0 server (protocol 2025-03-26) exposes 4 tools (get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log) and 2 resources locally at $0 cloud cost.",
         footPrivacy: "Privacy Policy",
         footAdr: "Design History (ADRs)",
         footGitHub: "Source on GitHub",
@@ -984,7 +984,7 @@
         q6: "고객이나 PM이 크롬 확장을 설치하지 않고도 버그를 제보할 수 있나요?",
         a6: "네. 스테이징·QA 사이트에 1줄 Shadow DOM 클라이언트 위젯(widget.js)만 삽입하면 화면 요소 선택, 8종 로컬 마스킹, Playwright .spec.ts 변환 및 GitHub·Linear·자체 HTTPS Webhook 전송이 외부 클라우드 없이 동작합니다.",
         q7: "Claude Code나 Cursor에 표준 MCP 서버로 바로 연결하려면 어떻게 하나요?",
-        a7: ".mcp.json에 node bin/reprosnap-mcp.mjs를 등록하면 됩니다. 외부 의존성 0개의 stdio JSON-RPC 2.0 서버(프로토콜 2025-03-26)가 도구 4종(get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log)과 리소스 2종을 $0 클라우드 비용으로 제공합니다.",
+        a7: ".mcp.json에 npx -y --package=github:jungkyuYang/reprosnap reprosnap-mcp(저장소 클론 불필요)를 등록하면 됩니다. 외부 의존성 0개의 stdio JSON-RPC 2.0 서버(프로토콜 2025-03-26)가 도구 4종(get_latest_bug_report, get_playwright_repro, get_bug_snapshot, sanitize_raw_log)과 리소스 2종을 $0 클라우드 비용으로 제공합니다.",
         footPrivacy: "개인정보 처리방침",
         footAdr: "설계 히스토리 (ADR)",
         footGitHub: "GitHub 소스코드",
