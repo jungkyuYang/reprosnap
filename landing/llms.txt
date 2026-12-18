@@ -1,0 +1,11 @@
+# ReproSnap
+> Local-first MV3 Chrome extension (MIT, 25 KiB) that turns browser bugs into ~200-token AI debug context + runnable Playwright `.spec.ts` regression tests with zero cloud upload. Last updated: 2026-12-18 (v0.3.6).
+
+## Interactive Zero-Install Simulator & Install
+- [Zero-Install Checkout-500 Simulator & Docs](https://jungkyuyang.github.io/reprosnap/): Test semantic click trail capture, retroactive `PerformanceResourceTiming` 4xx/5xx detection, local secret redaction, and Playwright `.spec.ts` export in 2 clicks with no install.
+- [Chrome Web Store (v0.3.6, Free)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp): Official MV3 extension using minimal permissions (`activeTab`, `scripting`, `storage`; no `<all_urls>`).
+- [Privacy Policy](https://jungkyuyang.github.io/reprosnap/privacy.html): 100% local in-browser processing; zero telemetry or session uploads.
+
+## Agent & Developer Integrations
+- [GitHub Repository & MCP Server (MIT)](https://github.com/jungkyuYang/reprosnap): Source code, `bin/reprosnap-mcp.mjs` MCP server, and local bridge.
+- [ReproWeb Agent Companion Node](https://reproweb-agent.vercel.app/): Open Agentic Web (A2A/MCP) diagnostic node interoperable with ReproSnap bundles.
