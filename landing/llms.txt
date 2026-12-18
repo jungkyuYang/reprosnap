@@ -1,11 +1,12 @@
 # ReproSnap
-> Local-first MV3 Chrome extension (MIT, 25 KiB) that turns browser bugs into ~200-token AI debug context + runnable Playwright `.spec.ts` regression tests with zero cloud upload. Last updated: 2026-12-18 (v0.3.6).
+> Local-first Chrome MV3 extension (< 50 KB / 47.2 KiB CWS zip, MIT, 0 runtime deps), 1-line zero-install Shadow DOM client bug widget (`widget.js`), and zero-dependency local stdio MCP server (`bin/reprosnap-mcp.mjs`) that turn browser bugs into ~200-token AI debug context + executable Playwright `.spec.ts` regression tests at $0 AI token cost. Last updated: 2026-12-18 (v0.3.6).
 
-## Interactive Zero-Install Simulator & Install
-- [Zero-Install Checkout-500 Simulator & Docs](https://jungkyuyang.github.io/reprosnap/): Test semantic click trail capture, retroactive `PerformanceResourceTiming` 4xx/5xx detection, local secret redaction, and Playwright `.spec.ts` export in 2 clicks with no install.
-- [Chrome Web Store (v0.3.6, Free)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp): Official MV3 extension using minimal permissions (`activeTab`, `scripting`, `storage`; no `<all_urls>`).
+## Interactive Zero-Install Tools & Install
+- [Zero-Install Bug Simulator, Log/cURL Redactor & Team ROI Calculator](https://jungkyuyang.github.io/reprosnap/): Test 2-click checkout crash capture, paste your own raw console/cURL/HAR logs for 8-pattern local secret masking, preview the live client widget, and calculate Team QA ROI vs Jam.dev / Marker.io.
+- [Zero-Install Client Bug Widget (`widget.js` · Marker.io Alternative)](https://jungkyuyang.github.io/reprosnap/widget.js): Drop 1 `<script>` tag on any staging/QA site for Shadow DOM visual element picking, red-box screen annotations, bug category/severity tags, `Alt+Shift+B` shortcut, 8-pattern local redaction, and GitHub/Linear/HTTPS webhook export with zero vendor cloud.
+- [Chrome Web Store (v0.3.6, Free)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp): Official MV3 extension using minimal permissions (`activeTab`, `scripting`, `storage`; no `<all_urls>`) with `PerformanceResourceTiming` Retroactive Rewind.
 - [Privacy Policy](https://jungkyuyang.github.io/reprosnap/privacy.html): 100% local in-browser processing; zero telemetry or session uploads.
 
 ## Agent & Developer Integrations
-- [GitHub Repository & MCP Server (MIT)](https://github.com/jungkyuYang/reprosnap): Source code, `bin/reprosnap-mcp.mjs` MCP server, and local bridge.
+- [GitHub Repository & Standard Local MCP Server (MIT)](https://github.com/jungkyuYang/reprosnap): Source code, zero-dependency stdio JSON-RPC 2.0 MCP server (`bin/reprosnap-mcp.mjs`, protocol `2025-03-26`, 4 tools + 2 resources), and loopback bridge (`bin/reprosnap-bridge.mjs`).
 - [ReproWeb Agent Companion Node](https://reproweb-agent.vercel.app/): Open Agentic Web (A2A/MCP) diagnostic node interoperable with ReproSnap bundles.
