@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { convertRawInput, parseCurlCommand, sanitizeHarObject } from "../src/core/log-converter.js";
+
+const SAMPLE_HAR = {
+  log: {
+    version: "1.2",
+    entries: [
+      {
+        time: 38,
+        request: {
+          method: "GET",
+          url: "https://app.example.com/api/me",
+          headers: [{ name: "Cookie", value: "session_id=top_secret_cookie_123" }],
+          cookies: [{ name: "session_id", value: "top_secret_cookie_123" }],
+          queryString: []
+        },
+        response: { status: 200, statusText: "OK", headers: [], cookies: [], content: { text: "{\"email\":\"dev@example.com\"}" } }
+      },
+      {
+        time: 295,
+        request: {
+          method: "POST",
+          url: "https://api.example.com/v2/checkout?access_token=tok_live_987654321",
+          headers: [
+            { name: "Content-Type", value: "application/json" },
+            { name: "Authorization", value: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.secretSig99999" },
+            { name: "X-API-Key", value: "sk-proj-11223344556677889900aabbcc" }
+          ],
+          cookies: [{ name: "sid", value: "sid_secret_abc" }],
+          queryString: [{ name: "access_token", value: "tok_live_987654321" }],
+          postData: {
+            mimeType: "application/json",
+            text: "{\"email\":\"buyer@example.com\",\"coupon\":\"SAVE20\",\"aws\":\"AKIAIOSFODNN7EXAMPLE\"}"
+          }
+        },
+        response: {
+          status: 502,
+          statusText: "Bad Gateway",
+          headers: [{ name: "Set-Cookie", value: "refresh=super_secret_refresh; HttpOnly" }],
+          cookies: [{ name: "refresh", value: "super_secret_refresh" }],
+          content: { text: "{\"error\":\"UPSTREAM_TIMEOUT\"}" }
+        }
+      }
+    ]
+  }
+};
+
+test("sanitizeHarObject scrubs cookies, auth headers, query secrets, API keys, and emails without mutating input", () => {
+  const original = JSON.stringify(SAMPLE_HAR);
+  const res = sanitizeHarObject(SAMPLE_HAR);
+  assert.ok(res);
+  assert.equal(JSON.stringify(SAMPLE_HAR), original, "must not mutate original HAR object");
+  assert.equal(res.totalEntries, 2);
+  assert.equal(res.failedEntries.length, 1);
+  assert.ok(res.redactedCount >= 8, `expected >=8 redactions, got ${res.redactedCount}`);
+
+  const serialized = JSON.stringify(res.sanitizedHar);
+  assert.ok(!serialized.includes("top_secret_cookie_123"));
+  assert.ok(!serialized.includes("secretSig99999"));
+  assert.ok(!serialized.includes("sk-proj-11223344556677889900aabbcc"));
+  assert.ok(!serialized.includes("tok_live_987654321"));
+  assert.ok(!serialized.includes("buyer@example.com"));
+  assert.ok(!serialized.includes("super_secret_refresh"));
+  assert.ok(!serialized.includes("AKIAIOSFODNN7EXAMPLE"));
+  assert.ok(serialized.includes("[REDACTED]"));
+});
+
+test("convertRawInput detects HAR JSON and outputs sanitized .har, Playwright .spec.ts with JSON data, and AI Fix Prompt", () => {
+  const out = convertRawInput(JSON.stringify(SAMPLE_HAR));
+  assert.equal(out.format, "har");
+  assert.equal(out.detectedMethod, "POST");
+  assert.equal(out.detectedStatus, 502);
+  assert.equal(out.failedCount, 1);
+  assert.ok(out.sanitizedHarJson && out.sanitizedHarJson.includes("[REDACTED]"));
+  assert.ok(!out.sanitizedHarJson.includes("super_secret_refresh"));
+  assert.match(out.pw, /request\.fetch\("https:\/\/api\.example\.com\/v2\/checkout\?access_token=\[REDACTED\]"/);
+  assert.match(out.pw, /"content-type": "application\/json"/);
+  assert.match(out.pw, /"coupon": "SAVE20"/);
+  assert.ok(!out.pw.includes("buyer@example.com"));
+  assert.match(out.prompt, /npx playwright test reprosnap-repro\.spec\.ts/);
+  assert.match(out.prompt, /POST 502/);
+});
+
+test("parseCurlCommand & convertRawInput extract safe headers and redacted JSON body from cURL", () => {
+  const rawCurl = [
+    `curl -X POST 'https://api.acme.dev/v1/pay?token=abc123456' \\`,
+    `  -H 'Content-Type: application/json' \\`,
+    `  -H 'Authorization: Bearer secret_bearer_token_999' \\`,
+    `  -H 'Cookie: session=raw_cookie_val' \\`,
+    `  -d '{"email":"ops@acme.dev","plan":"pro"}'`,
+    `HTTP/1.1 500 Internal Server Error`
+  ].join("\n");
+
+  const parsed = parseCurlCommand(rawCurl);
+  assert.equal(parsed.method, "POST");
+  assert.equal(parsed.headers["content-type"], "application/json");
+  assert.equal(parsed.headers.authorization, undefined);
+  assert.equal(parsed.headers.cookie, undefined);
+  assert.ok(!parsed.body.includes("ops@acme.dev"));
+
+  const out = convertRawInput(rawCurl);
+  assert.equal(out.format, "curl");
+  assert.equal(out.sanitizedHarJson, null);
+  assert.ok(!out.md.includes("secret_bearer_token_999"));
+  assert.ok(!out.pw.includes("raw_cookie_val"));
+  assert.match(out.pw, /"plan": "pro"/);
+  assert.match(out.prompt, /POST 500/);
+});
+
+test("landing/index.html wires local HAR dropzone, sample button, AI Fix Prompt tab, and local file downloads", () => {
+  const html = fs.readFileSync(path.join(process.cwd(), "landing/index.html"), "utf8");
+  assert.match(html, /id="harDropZone"/);
+  assert.match(html, /id="harFileInput"/);
+  assert.match(html, /id="pasteHarSampleBtn"/);
+  assert.match(html, /id="tabPrompt"/);
+  assert.match(html, /id="downloadSampleBtn"/);
+  assert.match(html, /id="downloadCleanHarBtn"/);
+  assert.match(html, /function sanitizeHarObject\(/);
+  assert.match(html, /function parseCurlCommand\(/);
+});
