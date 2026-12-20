@@ -355,7 +355,7 @@
     .landing-toast[data-open="true"] { transform:translate(-50%, 0); opacity:1; pointer-events:auto; }
     @media (max-width:640px) {
       .b2b-controls { grid-template-columns:minmax(0,1fr); }
-      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select { font-size:16px; }
+      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select, #harEntrySelect { font-size:16px; }
       .mode-switch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:100%; }
       .tabs-bar { flex-direction:column; align-items:stretch; }
       .tabs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; width:100%; }
@@ -441,7 +441,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">51/51 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">53/53 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -512,6 +512,10 @@
                 <span id="simShieldFill" style="display:block;height:100%;width:99%;border-radius:999px;background:var(--ok-border);transition:width .3s ease"></span>
               </div>
               <div id="simShieldChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+            </div>
+            <div id="harEntryWrap" class="hidden" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12.5px;">
+              <label for="harEntrySelect" id="harEntryLabel" style="font-weight:700;color:var(--muted);">Failing Request:</label>
+              <select id="harEntrySelect" aria-label="Select failing HAR request" style="flex:1 1 220px;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--card);color:var(--text);font-family:inherit;font-size:13px;"></select>
             </div>
             <pre id="demoCode" role="tabpanel" aria-labelledby="tabMd" tabindex="0"></pre>
             <div id="simNextStep" class="sim-next-step">
@@ -781,7 +785,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "51/51 PASS",
+        m3Val: "53/53 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -921,7 +925,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "51/51 통과",
+        m3Val: "53/53 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1108,6 +1112,27 @@
               cookies: [{ name: "refresh_token", value: "secret_refresh_999" }],
               content: { text: "{\"error\":\"UPSTREAM_GATEWAY_TIMEOUT\",\"invoiceUrl\":null}" }
             }
+          },
+          {
+            time: 124,
+            request: {
+              method: "POST",
+              url: "https://api.staging.acme.dev/graphql",
+              headers: [
+                { name: "Content-Type", value: "application/json" },
+                { name: "Authorization", value: "Bearer secret_gql_token_777" }
+              ],
+              cookies: [{ name: "gql_sid", value: "gql_cookie_secret_888" }],
+              queryString: [],
+              postData: { mimeType: "application/json", text: "{\"operationName\":\"CheckoutMutation\",\"query\":\"mutation CheckoutMutation { pay { id } }\",\"variables\":{\"email\":\"sre.lead@acme.dev\"}}" }
+            },
+            response: {
+              status: 200,
+              statusText: "OK",
+              headers: [],
+              cookies: [],
+              content: { text: "{\"data\":null,\"errors\":[{\"message\":\"INSUFFICIENT_FUNDS\",\"path\":[\"pay\"]}]}" }
+            }
           }
         ]
       }
@@ -1149,9 +1174,57 @@
       return { headers: clean, count };
     }
 
+    function detectGraphqlOrRpcError(responseText, requestBody) {
+      if (!responseText || typeof responseText !== "string") return null;
+      const t = responseText.trim();
+      if (!t.startsWith("{")) return null;
+      try {
+        const resJson = JSON.parse(t);
+        if (!resJson || typeof resJson !== "object" || Array.isArray(resJson)) return null;
+        let kind = "";
+        let message = "";
+        if (Array.isArray(resJson.errors) && resJson.errors.length > 0) {
+          kind = "GraphQL";
+          const first = resJson.errors[0];
+          message = typeof first === "string" ? first : String(first?.message || first?.code || "GraphQL error");
+        } else if (resJson.error && typeof resJson.error === "object" && !Array.isArray(resJson.error) && Object.keys(resJson.error).length > 0) {
+          kind = "JSON-RPC";
+          message = String(resJson.error.message || resJson.error.code || "RPC error");
+        } else {
+          return null;
+        }
+        let operationName = "";
+        if (requestBody && requestBody.trim().startsWith("{")) {
+          try {
+            const rq = JSON.parse(requestBody.trim());
+            if (typeof rq?.operationName === "string") operationName = rq.operationName.slice(0, 64);
+          } catch {}
+        }
+        return { kind, operationName, message: message.slice(0, 180) };
+      } catch {
+        return null;
+      }
+    }
+
+    function computeRedactionBreakdown(text, extra = {}) {
+      const src = String(text || "");
+      const count = (re) => (src.match(re) || []).length;
+      return {
+        authHeaders: Math.max(0, Number(extra.authHeaders) || 0) + count(/\b(?:Bearer|Basic)\s+\[REDACTED\]/gi),
+        cookies: Math.max(0, Number(extra.cookies) || 0),
+        querySecrets: Math.max(0, Number(extra.querySecrets) || 0) + count(/=\[REDACTED\]/g),
+        jwt: count(/\[REDACTED_JWT\]/g),
+        apiKeys: count(/\[REDACTED_API_KEY\]/g) + count(/\[ENV_SECRET\]/g),
+        emails: count(/\[REDACTED_EMAIL\]/g)
+      };
+    }
+
     function sanitizeHarObject(harObj) {
       if (!harObj || typeof harObj !== "object" || !harObj.log || !Array.isArray(harObj.log.entries)) return null;
       let redactedCount = 0;
+      let authHeaders = 0;
+      let cookies = 0;
+      let querySecrets = 0;
       const sanitizedEntries = [];
       const failedSummaries = [];
       const allSummaries = [];
@@ -1162,15 +1235,20 @@
         redactedCount += urlRes.count;
         const reqHeaders = sanitizeHeaderList(req.headers);
         redactedCount += reqHeaders.count;
+        for (const h of Array.isArray(req.headers) ? req.headers : []) {
+          const n = String(h?.name || "").trim();
+          if (/^(?:cookie|set-cookie)$/i.test(n) && h?.value && h.value !== "[REDACTED]") cookies += 1;
+          else if (SENSITIVE_HEADER_RE.test(n) && h?.value && h.value !== "[REDACTED]") authHeaders += 1;
+        }
         const reqCookies = (Array.isArray(req.cookies) ? req.cookies : []).map((c) => {
-          if (c?.value && c.value !== "[REDACTED]") redactedCount += 1;
+          if (c?.value && c.value !== "[REDACTED]") { redactedCount += 1; cookies += 1; }
           return { ...c, value: "[REDACTED]" };
         });
         const queryString = (Array.isArray(req.queryString) ? req.queryString : []).map((q) => {
           const qName = String(q?.name || "");
           const qVal = String(q?.value ?? "");
           if (/(?:token|secret|key|auth|password|passwd|session|sid|jwt|csrf|sig|code)/i.test(qName)) {
-            if (qVal && qVal !== "[REDACTED]") redactedCount += 1;
+            if (qVal && qVal !== "[REDACTED]") { redactedCount += 1; querySecrets += 1; }
             return { ...q, value: "[REDACTED]" };
           }
           const r = redactWithCount(qVal);
@@ -1185,8 +1263,13 @@
         }
         const resHeaders = sanitizeHeaderList(res.headers);
         redactedCount += resHeaders.count;
+        for (const h of Array.isArray(res.headers) ? res.headers : []) {
+          const n = String(h?.name || "").trim();
+          if (/^(?:cookie|set-cookie)$/i.test(n) && h?.value && h.value !== "[REDACTED]") cookies += 1;
+          else if (SENSITIVE_HEADER_RE.test(n) && h?.value && h.value !== "[REDACTED]") authHeaders += 1;
+        }
         const resCookies = (Array.isArray(res.cookies) ? res.cookies : []).map((c) => {
-          if (c?.value && c.value !== "[REDACTED]") redactedCount += 1;
+          if (c?.value && c.value !== "[REDACTED]") { redactedCount += 1; cookies += 1; }
           return { ...c, value: "[REDACTED]" };
         });
         let content = res.content ? { ...res.content } : undefined;
@@ -1206,6 +1289,7 @@
           const ln = h.name.toLowerCase();
           if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") safeReqHeaders[ln] = h.value;
         }
+        const graphqlError = detectGraphqlOrRpcError(content?.text || "", postData?.text || "");
         const summary = {
           method: cleanEntry.request.method,
           url: cleanEntry.request.url,
@@ -1213,18 +1297,60 @@
           timeMs: Math.max(0, Math.round(Number(entry?.time) || 0)),
           headers: safeReqHeaders,
           requestBody: postData?.text ? postData.text.slice(0, 600) : "",
-          responseBody: content?.text ? content.text.slice(0, 600) : ""
+          responseBody: content?.text ? content.text.slice(0, 600) : "",
+          graphqlError
         };
         allSummaries.push(summary);
-        if (summary.status >= 400 || summary.status === 0) failedSummaries.push(summary);
+        if (summary.status >= 400 || summary.status === 0 || Boolean(graphqlError)) failedSummaries.push(summary);
       }
       return {
         sanitizedHar: { ...harObj, log: { ...harObj.log, entries: sanitizedEntries } },
         redactedCount,
+        redactionMeta: { authHeaders, cookies, querySecrets },
         totalEntries: sanitizedEntries.length,
         failedEntries: failedSummaries,
-        focusEntries: failedSummaries.length ? failedSummaries.slice(0, 5) : allSummaries.slice(0, 3)
+        focusEntries: failedSummaries.length ? failedSummaries.slice(0, 8) : allSummaries.slice(0, 3)
       };
+    }
+
+    function parseFetchSnippet(rawInput) {
+      const src = String(rawInput || "");
+      const m = src.match(/\bfetch\s*\(\s*(['"`])(https?:\/\/[^'"`\s]+)\1(?:\s*,\s*(\{[\s\S]*\}))?\s*\)/i);
+      if (!m) return null;
+      let extraRedactions = 0;
+      let authHeaders = 0;
+      let cookies = 0;
+      const urlRes = redactWithCount(m[2]);
+      extraRedactions += urlRes.count;
+      const optsBlock = m[3] || "";
+      const methodMatch = optsBlock.match(/["']?method["']?\s*:\s*['"]([A-Za-z]+)['"]/i);
+      const headers = {};
+      const headersObjMatch = optsBlock.match(/["']?headers["']?\s*:\s*\{([\s\S]*?)\}/i);
+      if (headersObjMatch) {
+        const pairRe = /["']([^"']+)["']\s*:\s*["']((?:\\.|[^"'])*)["']/g;
+        let pm;
+        while ((pm = pairRe.exec(headersObjMatch[1])) !== null) {
+          const name = pm[1].trim();
+          const rawVal = pm[2].replace(/\\"/g, '"').replace(/\\'/g, "'");
+          if (/^(?:cookie|set-cookie)$/i.test(name)) {
+            if (rawVal && rawVal !== "[REDACTED]") { extraRedactions += 1; cookies += 1; }
+          } else if (SENSITIVE_HEADER_RE.test(name)) {
+            if (rawVal && rawVal !== "[REDACTED]") { extraRedactions += 1; authHeaders += 1; }
+          } else {
+            const vr = redactWithCount(rawVal);
+            extraRedactions += vr.count;
+            const ln = name.toLowerCase();
+            if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") headers[ln] = vr.text;
+          }
+        }
+      }
+      let rawBody = "";
+      const bodyQuoted = optsBlock.match(/["']?body["']?\s*:\s*(?:"((?:\\.|[^"])*)"|'((?:\\.|[^'])*)')/i);
+      if (bodyQuoted) rawBody = (bodyQuoted[1] ?? bodyQuoted[2] ?? "").replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
+      const bodyRes = redactWithCount(rawBody);
+      extraRedactions += bodyRes.count;
+      const method = methodMatch ? methodMatch[1].toUpperCase() : (rawBody ? "POST" : "GET");
+      return { method, url: urlRes.text, headers, body: bodyRes.text, redactedCount: extraRedactions, redactionMeta: { authHeaders, cookies, querySecrets: 0 } };
     }
 
     function parseCurlCommand(rawInput) {
@@ -1260,7 +1386,7 @@
       return { method, url: urlRes.text, headers, body: bodyRes.text, redactedCount: extraRedactions };
     }
 
-    function buildPwFetchCode({ url, method, headers, body, status, redactedCount, label }) {
+    function buildPwFetchCode({ url, method, headers, body, status, redactedCount, label, graphqlError = null }) {
       const safeHeaders = { "x-repro-source": "reprosnap-local-utility", ...(headers || {}) };
       let parsedJson = null;
       if (body && (body.trim().startsWith("{") || body.trim().startsWith("["))) {
@@ -1278,13 +1404,22 @@
       if (body) {
         lines.push(parsedJson !== null ? `    data: ${JSON.stringify(parsedJson, null, 4).replace(/\n/g, "\n    ")}` : `    data: ${JSON.stringify(body)}`);
       }
-      lines.push(
-        `  });`,
-        ``,
-        `  // Expected healthy response instead of observed HTTP ${status}`,
-        `  expect(res.status(), 'API should not return ${status}').toBeLessThan(400);`,
-        `});`
-      );
+      lines.push(`  });`, ``);
+      if (graphqlError && status < 400) {
+        lines.push(
+          `  // Observed HTTP ${status} with ${graphqlError.kind} error: ${graphqlError.message}`,
+          `  expect(res.status()).toBeLessThan(400);`,
+          `  const payload = await res.json();`,
+          `  expect(payload.errors ?? payload.error, '${graphqlError.kind} response should not contain errors').toBeFalsy();`,
+          `});`
+        );
+      } else {
+        lines.push(
+          `  // Expected healthy response instead of observed HTTP ${status}`,
+          `  expect(res.status(), 'API should not return ${status}').toBeLessThan(400);`,
+          `});`
+        );
+      }
       return lines.join("\n");
     }
 
@@ -1318,6 +1453,7 @@
     let currentMode = "demo";
     let simState = { triggered: false, count: 0 };
     let lastSanitizedHarJson = null;
+    let selectedHarFocusIndex = 0;
 
     function parsePastedLog(rawInput) {
       const inputStr = String(rawInput || "");
@@ -1327,17 +1463,24 @@
           const parsed = JSON.parse(trimmed);
           if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
             const harRes = sanitizeHarObject(parsed);
-            const primary = harRes.focusEntries[0] || { method: "GET", url: "https://app.example.com/", status: 500, timeMs: 0, headers: {}, requestBody: "", responseBody: "" };
-            const errorLines = harRes.focusEntries.map((e) => `[HAR] ${e.method} ${e.status} ${e.url} (${e.timeMs}ms)`);
+            const safeIdx = selectedHarFocusIndex >= 0 && selectedHarFocusIndex < harRes.focusEntries.length ? selectedHarFocusIndex : 0;
+            selectedHarFocusIndex = safeIdx;
+            const primary = harRes.focusEntries[safeIdx] || { method: "GET", url: "https://app.example.com/", status: 500, timeMs: 0, headers: {}, requestBody: "", responseBody: "", graphqlError: null };
+            const statusTag = primary.graphqlError
+              ? `${primary.status} ${primary.graphqlError.kind} Error${primary.graphqlError.operationName ? ` (${primary.graphqlError.operationName})` : ""}`
+              : String(primary.status);
+            const errorLines = harRes.focusEntries.map((e) => `[HAR] ${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status} ${e.url} (${e.timeMs}ms)`);
+            const sanitizedHarJson = JSON.stringify(harRes.sanitizedHar, null, 2);
+            const redactionBreakdown = computeRedactionBreakdown(sanitizedHarJson, harRes.redactionMeta);
             const md = [
               `# Sanitized HAR Bug Bundle (ReproSnap v0.3.6 · Local HAR Sanitizer)`,
               ``,
-              `- **HAR Entries Scanned**: ${harRes.totalEntries} total · **${harRes.failedEntries.length} failed (4xx/5xx/0)**`,
-              `- **Primary Endpoint**: \`${primary.method} ${primary.status}\` ${primary.url} (${primary.timeMs}ms)`,
+              `- **HAR Entries Scanned**: ${harRes.totalEntries} total · **${harRes.failedEntries.length} failed (4xx/5xx/0/GraphQL)**`,
+              `- **Primary Endpoint**: \`${primary.method} ${statusTag}\` ${primary.url} (${primary.timeMs}ms)`,
               `- **Local Secrets Redacted**: ${harRes.redactedCount} token/header/cookie/email item(s) masked (0 network calls)`,
               ``,
               `## 1. Failed Network Entries (${harRes.focusEntries.length})`,
-              ...harRes.focusEntries.map((e, i) => `${i + 1}. \`${e.method} ${e.status}\` ${e.url} (${e.timeMs}ms)`),
+              ...harRes.focusEntries.map((e, i) => `${i + 1}. \`${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status}\` ${e.url} (${e.timeMs}ms)`),
               ...(primary.requestBody ? [``, `## 2. Sanitized Request Body`, "```json", primary.requestBody, "```"] : []),
               ...(primary.responseBody ? [``, `## 3. Sanitized Response Excerpt`, "```text", primary.responseBody, "```"] : [])
             ].join("\n");
@@ -1348,12 +1491,13 @@
               body: primary.requestBody,
               status: primary.status || 500,
               redactedCount: harRes.redactedCount,
-              label: `sanitized HAR repro (${primary.method} ${primary.status})`
+              graphqlError: primary.graphqlError || null,
+              label: `sanitized HAR repro (${primary.method} ${statusTag})`
             });
             const prompt = buildFixPromptText({
               format: "har",
               method: primary.method,
-              status: primary.status || 500,
+              status: statusTag,
               url: primary.url,
               redactedCount: harRes.redactedCount,
               errorLines,
@@ -1365,11 +1509,14 @@
               md,
               pw,
               prompt,
-              sanitizedHarJson: JSON.stringify(harRes.sanitizedHar, null, 2),
+              sanitizedHarJson,
               redactedCount: harRes.redactedCount,
+              redactionBreakdown,
+              focusEntries: harRes.focusEntries,
+              focusIndex: safeIdx,
               rawLen: inputStr.length,
               detectedMethod: primary.method,
-              detectedStatus: primary.status || 500,
+              detectedStatus: statusTag,
               totalEntries: harRes.totalEntries,
               failedCount: harRes.failedEntries.length
             };
@@ -1378,22 +1525,27 @@
       }
 
       const isCurl = /^\s*curl\b/im.test(trimmed);
+      const fetchParsed = !isCurl ? parseFetchSnippet(inputStr) : null;
       const cleaned = redactWithCount(inputStr);
       const safe = cleaned.text.trim();
       const lines = safe.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const curlParsed = isCurl ? parseCurlCommand(inputStr) : null;
+      const reqParsed = curlParsed || fetchParsed;
+      const detectedFormat = isCurl ? "curl" : fetchParsed ? "fetch" : "log";
+      const formatLabel = isCurl ? "cURL" : fetchParsed ? "Copy-as-Fetch" : "Paste";
       const urlMatch = safe.match(/https?:\/\/[^\s'"`)]+/i);
       const methodMatch = safe.match(/\b(GET|POST|PUT|PATCH|DELETE)\b/i);
       const statusMatch = safe.match(/\b([45]\d{2})\b/);
       const errorLines = lines.filter((l) => /(?:Error|Exception|TypeError|ReferenceError|RangeError|SyntaxError|Failed|Uncaught|HTTP\/\d|status\s*[45]\d{2})/i.test(l)).slice(0, 6);
-      const detectedUrl = curlParsed ? curlParsed.url : (urlMatch ? urlMatch[0] : "https://app.example.com/");
-      const detectedMethod = curlParsed ? curlParsed.method : (methodMatch ? methodMatch[1].toUpperCase() : "POST");
+      const detectedUrl = reqParsed ? reqParsed.url : (urlMatch ? urlMatch[0] : "https://app.example.com/");
+      const detectedMethod = reqParsed ? reqParsed.method : (methodMatch ? methodMatch[1].toUpperCase() : "POST");
       const detectedStatus = statusMatch ? Number(statusMatch[1]) : 500;
-      const totalRedacted = Math.max(cleaned.count, curlParsed?.redactedCount || 0);
+      const totalRedacted = Math.max(cleaned.count, reqParsed?.redactedCount || 0);
+      const redactionBreakdown = computeRedactionBreakdown(safe, fetchParsed?.redactionMeta || {});
       const bodySnippet = lines.slice(0, 12).join("\n").slice(0, 1200);
 
       const md = [
-        `# Sanitized Bug Bundle (ReproSnap v0.3.6 · Local ${isCurl ? "cURL" : "Paste"} Utility)`,
+        `# Sanitized Bug Bundle (ReproSnap v0.3.6 · Local ${formatLabel} Utility)`,
         ``,
         `- **Detected Endpoint**: \`${detectedMethod} ${detectedStatus}\` ${detectedUrl}`,
         `- **Local Secrets Redacted**: ${totalRedacted} sensitive pattern(s) masked before export (0 network calls)`,
@@ -1405,32 +1557,32 @@
         ``,
         `## 2. Redacted Log Excerpt`,
         "```text",
-        bodySnippet || "(Empty input — paste raw console, cURL, or drop a .har file on the left)",
+        bodySnippet || "(Empty input — paste raw console, cURL, Copy as fetch, or drop a .har file on the left)",
         "```"
       ].join("\n");
 
       const pw = buildPwFetchCode({
         url: detectedUrl,
         method: detectedMethod,
-        headers: curlParsed?.headers || {},
-        body: curlParsed?.body || "",
+        headers: reqParsed?.headers || {},
+        body: reqParsed?.body || "",
         status: detectedStatus,
         redactedCount: totalRedacted,
-        label: "sanitized repro from pasted log (ReproSnap Zero-Leak)"
+        label: `sanitized repro from ${formatLabel} (ReproSnap Zero-Leak)`
       });
 
       const prompt = buildFixPromptText({
-        format: isCurl ? "curl" : "log",
+        format: detectedFormat,
         method: detectedMethod,
         status: detectedStatus,
         url: detectedUrl,
         redactedCount: totalRedacted,
         errorLines,
-        requestBody: curlParsed?.body || "",
+        requestBody: reqParsed?.body || "",
         responseBody: errorLines.join("\n")
       });
 
-      return { format: isCurl ? "curl" : "log", md, pw, prompt, sanitizedHarJson: null, redactedCount: totalRedacted, rawLen: inputStr.length, detectedMethod, detectedStatus };
+      return { format: detectedFormat, md, pw, prompt, sanitizedHarJson: null, redactedCount: totalRedacted, redactionBreakdown, focusEntries: [], rawLen: inputStr.length, detectedMethod, detectedStatus };
     }
 
     function buildOutputs() {
@@ -1534,19 +1686,21 @@
       const shieldChips = document.getElementById("simShieldChips");
       if (shieldTitle && shieldRatio && shieldFill && shieldChips) {
         const combinedOut = `${out.md || ""}\n${out.pw || ""}\n${out.sanitizedHarJson || ""}`;
+        const bd = out.redactionBreakdown || computeRedactionBreakdown(combinedOut);
         const badges = [];
-        if (combinedOut.includes("[REDACTED_JWT]")) badges.push(lang === "ko" ? "🛡️ JWT 차단" : "🛡️ JWT Blocked");
-        if (combinedOut.includes("[REDACTED_API_KEY]")) badges.push(lang === "ko" ? "🛡️ API 키 차단" : "🛡️ API Key Blocked");
-        if (combinedOut.includes("[REDACTED_EMAIL]")) badges.push(lang === "ko" ? "🛡️ 이메일 차단" : "🛡️ Email Blocked");
-        if (combinedOut.includes("Bearer [REDACTED]") || combinedOut.includes('"[REDACTED]"')) badges.push(lang === "ko" ? "🛡️ 쿠키·인증헤더 차단" : "🛡️ Cookie/Auth Blocked");
-        if (combinedOut.includes("=[REDACTED]")) badges.push(lang === "ko" ? "🛡️ 쿼리 토큰 차단" : "🛡️ Query Token Blocked");
-        if (!badges.length && redacted > 0) badges.push(lang === "ko" ? `🛡️ 민감정보 ${redacted}건 차단` : `🛡️ ${redacted} Secrets Blocked`);
+        if (bd.authHeaders > 0) badges.push(lang === "ko" ? `🛡️ 인증/헤더 ×${bd.authHeaders}` : `🛡️ Auth/Header ×${bd.authHeaders}`);
+        if (bd.cookies > 0) badges.push(lang === "ko" ? `🍪 쿠키 ×${bd.cookies}` : `🍪 Cookie ×${bd.cookies}`);
+        if (bd.jwt > 0) badges.push(lang === "ko" ? `🪪 JWT ×${bd.jwt}` : `🪪 JWT ×${bd.jwt}`);
+        if (bd.apiKeys > 0) badges.push(lang === "ko" ? `🔑 API 키 ×${bd.apiKeys}` : `🔑 API Key ×${bd.apiKeys}`);
+        if (bd.emails > 0) badges.push(lang === "ko" ? `📧 이메일 ×${bd.emails}` : `📧 Email ×${bd.emails}`);
+        if (bd.querySecrets > 0) badges.push(lang === "ko" ? `🔗 쿼리 토큰 ×${bd.querySecrets}` : `🔗 Query Secret ×${bd.querySecrets}`);
+        if (!badges.length && redacted > 0) badges.push(lang === "ko" ? `🛡️ 민감정보 ×${redacted}` : `🛡️ Secrets ×${redacted}`);
         if (!badges.length) badges.push(lang === "ko" ? "✅ 시크릿 미검출 · 클린 로그" : "✅ Clean Log · 0 Leaks");
 
         shieldTitle.textContent =
           lang === "ko"
-            ? `🛡️ Zero-Leak 방어 완료 · 민감정보 ${redacted}건 즉시 제거`
-            : `🛡️ Zero-Leak Shield · ${redacted} secret(s) scrubbed locally`;
+            ? `🛡️ Zero-Leak 감사 로그 · 민감정보 ${redacted}건 로컬 제거`
+            : `🛡️ Zero-Leak Audit Log · ${redacted} secret(s) scrubbed locally`;
         shieldRatio.textContent =
           lang === "ko"
             ? `AI 컨텍스트 ${pct}% 절약 (~70K → ~${tokens}토큰)`
@@ -1555,6 +1709,32 @@
         shieldChips.innerHTML = badges
           .map((label) => `<span style="padding:2px 8px;border-radius:999px;background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-text);font-size:11.5px;font-weight:700;">${label}</span>`)
           .join("");
+      }
+
+      const harWrap = document.getElementById("harEntryWrap");
+      const harSelect = document.getElementById("harEntrySelect");
+      const harLabel = document.getElementById("harEntryLabel");
+      if (harWrap && harSelect) {
+        const entries = Array.isArray(out.focusEntries) ? out.focusEntries : [];
+        const showMulti = out.format === "har" && entries.length > 1;
+        harWrap.classList.toggle("hidden", !showMulti);
+        if (harLabel) {
+          harLabel.textContent = lang === "ko" ? `실패 요청 선택 (${entries.length}건):` : `Failing Request (${entries.length}):`;
+        }
+        if (showMulti) {
+          const optsHtml = entries
+            .map((e, idx) => {
+              const st = e.graphqlError ? `${e.status} ${e.graphqlError.kind}${e.graphqlError.operationName ? ` · ${e.graphqlError.operationName}` : ""}` : `HTTP ${e.status}`;
+              const shortUrl = e.url.replace(/^https?:\/\/[^/]+/, "").slice(0, 44) || e.url.slice(0, 44);
+              return `<option value="${idx}"${idx === selectedHarFocusIndex ? " selected" : ""}>${idx + 1}. ${e.method} ${st} · ${shortUrl}</option>`;
+            })
+            .join("");
+          if (harSelect.dataset.sig !== optsHtml) {
+            harSelect.innerHTML = optsHtml;
+            harSelect.dataset.sig = optsHtml;
+          }
+          harSelect.value = String(selectedHarFocusIndex);
+        }
       }
 
       const nextPrompt = document.getElementById("simNextPromptText");
@@ -1937,6 +2117,10 @@
         btn.textContent = "Ctrl+C";
         showLandingToast(lang === "ko" ? "Ctrl+C (⌘C)를 눌러 복사하세요." : "Press Ctrl+C (⌘C) to copy.");
       }
+    });
+    document.getElementById("harEntrySelect")?.addEventListener("change", (e) => {
+      selectedHarFocusIndex = Math.max(0, Number(e.target.value) || 0);
+      renderSim();
     });
     document.getElementById("langBtn").addEventListener("click", () => {
       lang = lang === "en" ? "ko" : "en";

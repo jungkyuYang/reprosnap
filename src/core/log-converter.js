@@ -6,6 +6,39 @@ import { REDACTION_PATTERNS } from "./sanitizer.js";
 
 const SENSITIVE_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-csrf-token|x-xsrf-token|x-session-token|x-amz-security-token)$/i;
 
+function detectGraphqlOrRpcError(responseText, requestBody) {
+  const resJson = tryParseJsonBody(responseText);
+  if (!resJson || typeof resJson !== "object" || Array.isArray(resJson)) return null;
+  let errorMessage = "";
+  let kind = "";
+  if (Array.isArray(resJson.errors) && resJson.errors.length > 0) {
+    kind = "GraphQL";
+    const first = resJson.errors[0];
+    errorMessage = typeof first === "string" ? first : String(first?.message || first?.code || "GraphQL error");
+  } else if (resJson.error && typeof resJson.error === "object" && !Array.isArray(resJson.error) && Object.keys(resJson.error).length > 0) {
+    kind = "JSON-RPC";
+    errorMessage = String(resJson.error.message || resJson.error.code || "RPC error");
+  } else {
+    return null;
+  }
+  const reqJson = tryParseJsonBody(requestBody);
+  const operationName = reqJson && typeof reqJson.operationName === "string" ? reqJson.operationName.slice(0, 64) : "";
+  return { kind, operationName, message: errorMessage.slice(0, 180) };
+}
+
+export function computeRedactionBreakdown(text, extra = {}) {
+  const src = String(text || "");
+  const countMatches = (re) => (src.match(re) || []).length;
+  return {
+    authHeaders: Math.max(0, Number(extra.authHeaders) || 0) + countMatches(/\b(?:Bearer|Basic)\s+\[REDACTED\]/gi),
+    cookies: Math.max(0, Number(extra.cookies) || 0),
+    querySecrets: Math.max(0, Number(extra.querySecrets) || 0) + countMatches(/=\[REDACTED\]/g),
+    jwt: countMatches(/\[REDACTED_JWT\]/g),
+    apiKeys: countMatches(/\[REDACTED_API_KEY\]/g) + countMatches(/\[ENV_SECRET\]/g),
+    emails: countMatches(/\[REDACTED_EMAIL\]/g),
+  };
+}
+
 export function redactWithCount(text) {
   let out = String(text ?? "");
   let count = 0;
@@ -54,6 +87,9 @@ export function sanitizeHarObject(harObj) {
     return null;
   }
   let redactedCount = 0;
+  let authHeaderRedactions = 0;
+  let cookieRedactions = 0;
+  let querySecretRedactions = 0;
   const sanitizedEntries = [];
   const failedSummaries = [];
   const allSummaries = [];
@@ -67,15 +103,24 @@ export function sanitizeHarObject(harObj) {
 
     const reqHeaders = sanitizeHeaderList(req.headers);
     redactedCount += reqHeaders.count;
+    for (const h of Array.isArray(req.headers) ? req.headers : []) {
+      const n = String(h?.name || "").trim();
+      if (/^(?:cookie|set-cookie)$/i.test(n) && h?.value && h.value !== "[REDACTED]") cookieRedactions += 1;
+      else if (SENSITIVE_HEADER_RE.test(n) && h?.value && h.value !== "[REDACTED]") authHeaderRedactions += 1;
+    }
 
     const reqCookies = sanitizeCookieList(req.cookies);
     redactedCount += reqCookies.count;
+    cookieRedactions += reqCookies.count;
 
     const queryString = (Array.isArray(req.queryString) ? req.queryString : []).map((q) => {
       const qName = String(q?.name || "");
       const qVal = String(q?.value ?? "");
       if (/(?:token|secret|key|auth|password|passwd|session|sid|jwt|csrf|sig|code)/i.test(qName)) {
-        if (qVal && qVal !== "[REDACTED]") redactedCount += 1;
+        if (qVal && qVal !== "[REDACTED]") {
+          redactedCount += 1;
+          querySecretRedactions += 1;
+        }
         return { ...q, value: "[REDACTED]" };
       }
       const r = redactWithCount(qVal);
@@ -101,9 +146,15 @@ export function sanitizeHarObject(harObj) {
 
     const resHeaders = sanitizeHeaderList(res.headers);
     redactedCount += resHeaders.count;
+    for (const h of Array.isArray(res.headers) ? res.headers : []) {
+      const n = String(h?.name || "").trim();
+      if (/^(?:cookie|set-cookie)$/i.test(n) && h?.value && h.value !== "[REDACTED]") cookieRedactions += 1;
+      else if (SENSITIVE_HEADER_RE.test(n) && h?.value && h.value !== "[REDACTED]") authHeaderRedactions += 1;
+    }
 
     const resCookies = sanitizeCookieList(res.cookies);
     redactedCount += resCookies.count;
+    cookieRedactions += resCookies.count;
 
     let content = res.content ? { ...res.content } : undefined;
     if (content && typeof content.text === "string") {
@@ -142,6 +193,7 @@ export function sanitizeHarObject(harObj) {
       }
     }
 
+    const graphqlError = detectGraphqlOrRpcError(content?.text || "", postData?.text || "");
     const summary = {
       method: cleanEntry.request.method,
       url: cleanEntry.request.url,
@@ -150,10 +202,11 @@ export function sanitizeHarObject(harObj) {
       timeMs: Math.max(0, Math.round(Number(entry?.time) || 0)),
       headers: safeReqHeaders,
       requestBody: postData?.text ? postData.text.slice(0, 600) : "",
-      responseBody: content?.text ? content.text.slice(0, 600) : ""
+      responseBody: content?.text ? content.text.slice(0, 600) : "",
+      graphqlError,
     };
     allSummaries.push(summary);
-    if (summary.status >= 400 || summary.status === 0) {
+    if (summary.status >= 400 || summary.status === 0 || Boolean(graphqlError)) {
       failedSummaries.push(summary);
     }
   }
@@ -169,9 +222,77 @@ export function sanitizeHarObject(harObj) {
   return {
     sanitizedHar,
     redactedCount,
+    redactionMeta: {
+      authHeaders: authHeaderRedactions,
+      cookies: cookieRedactions,
+      querySecrets: querySecretRedactions,
+    },
     totalEntries: sanitizedEntries.length,
     failedEntries: failedSummaries,
-    focusEntries: failedSummaries.length ? failedSummaries.slice(0, 5) : allSummaries.slice(0, 3)
+    focusEntries: failedSummaries.length ? failedSummaries.slice(0, 8) : allSummaries.slice(0, 3)
+  };
+}
+
+export function parseFetchSnippet(rawInput) {
+  const src = String(rawInput || "");
+  const m = src.match(/\bfetch\s*\(\s*(['"`])(https?:\/\/[^'"`\s]+)\1(?:\s*,\s*(\{[\s\S]*\}))?\s*\)/i);
+  if (!m) return null;
+  let extraRedactions = 0;
+  let authHeaderRedactions = 0;
+  let cookieRedactions = 0;
+  const urlRes = redactWithCount(m[2]);
+  extraRedactions += urlRes.count;
+
+  const optsBlock = m[3] || "";
+  const methodMatch = optsBlock.match(/["']?method["']?\s*:\s*['"]([A-Za-z]+)['"]/i);
+
+  // Extract headers object safely via regex key-value pairs (zero eval)
+  const headers = {};
+  const headersObjMatch = optsBlock.match(/["']?headers["']?\s*:\s*\{([\s\S]*?)\}/i);
+  if (headersObjMatch) {
+    const pairRe = /["']([^"']+)["']\s*:\s*["']((?:\\.|[^"'])*)["']/g;
+    let pm;
+    while ((pm = pairRe.exec(headersObjMatch[1])) !== null) {
+      const name = pm[1].trim();
+      const rawVal = pm[2].replace(/\\"/g, '"').replace(/\\'/g, "'");
+      if (/^(?:cookie|set-cookie)$/i.test(name)) {
+        if (rawVal && rawVal !== "[REDACTED]") {
+          extraRedactions += 1;
+          cookieRedactions += 1;
+        }
+      } else if (SENSITIVE_HEADER_RE.test(name)) {
+        if (rawVal && rawVal !== "[REDACTED]") {
+          extraRedactions += 1;
+          authHeaderRedactions += 1;
+        }
+      } else {
+        const vr = redactWithCount(rawVal);
+        extraRedactions += vr.count;
+        const ln = name.toLowerCase();
+        if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") {
+          headers[ln] = vr.text;
+        }
+      }
+    }
+  }
+
+  // Extract body string literal (JSON.stringify(...) or quoted string)
+  let rawBody = "";
+  const bodyQuoted = optsBlock.match(/["']?body["']?\s*:\s*(?:"((?:\\.|[^"])*)"|'((?:\\.|[^'])*)')/i);
+  if (bodyQuoted) {
+    rawBody = (bodyQuoted[1] ?? bodyQuoted[2] ?? "").replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
+  }
+  const bodyRes = redactWithCount(rawBody);
+  extraRedactions += bodyRes.count;
+  const method = methodMatch ? methodMatch[1].toUpperCase() : rawBody ? "POST" : "GET";
+
+  return {
+    method,
+    url: urlRes.text,
+    headers,
+    body: bodyRes.text,
+    redactedCount: extraRedactions,
+    redactionMeta: { authHeaders: authHeaderRedactions, cookies: cookieRedactions, querySecrets: 0 },
   };
 }
 
@@ -242,7 +363,7 @@ function tryParseJsonBody(text) {
   }
 }
 
-function buildPlaywrightRequestSnippet({ url, method, headers, body, expectedStatus, redactedCount, label }) {
+function buildPlaywrightRequestSnippet({ url, method, headers, body, expectedStatus, redactedCount, label, graphqlError = null }) {
   const safeHeaders = { "x-repro-source": "reprosnap-local-utility", ...(headers || {}) };
   const parsedJson = tryParseJsonBody(body);
   const lines = [
@@ -261,13 +382,22 @@ function buildPlaywrightRequestSnippet({ url, method, headers, body, expectedSta
       lines.push(`    data: ${JSON.stringify(body)}`);
     }
   }
-  lines.push(
-    `  });`,
-    ``,
-    `  // Expected healthy response instead of observed HTTP ${expectedStatus}`,
-    `  expect(res.status(), 'API should not return ${expectedStatus}').toBeLessThan(400);`,
-    `});`
-  );
+  lines.push(`  });`, ``);
+  if (graphqlError && expectedStatus < 400) {
+    lines.push(
+      `  // Observed HTTP ${expectedStatus} with ${graphqlError.kind} error: ${graphqlError.message}`,
+      `  expect(res.status()).toBeLessThan(400);`,
+      `  const payload = await res.json();`,
+      `  expect(payload.errors ?? payload.error, '${graphqlError.kind} response should not contain errors').toBeFalsy();`,
+      `});`
+    );
+  } else {
+    lines.push(
+      `  // Expected healthy response instead of observed HTTP ${expectedStatus}`,
+      `  expect(res.status(), 'API should not return ${expectedStatus}').toBeLessThan(400);`,
+      `});`
+    );
+  }
   return lines.join("\n");
 }
 
@@ -303,7 +433,7 @@ function buildAiFixPrompt({ format, detectedMethod, detectedStatus, detectedUrl,
   return lines.join("\n");
 }
 
-export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
+export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0 } = {}) {
   const inputStr = String(rawInput || "");
   const trimmed = inputStr.trim();
   const rawTokens = Math.max(1, Math.ceil(inputStr.length / 4));
@@ -314,7 +444,11 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
       const parsed = JSON.parse(trimmed);
       if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
         const harRes = sanitizeHarObject(parsed);
-        const primary = harRes.focusEntries[0] || {
+        const safeIdx =
+          Number.isInteger(focusIndex) && focusIndex >= 0 && focusIndex < harRes.focusEntries.length
+            ? focusIndex
+            : 0;
+        const primary = harRes.focusEntries[safeIdx] || {
           method: "GET",
           url: "https://app.example.com/",
           status: 500,
@@ -322,20 +456,30 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
           timeMs: 0,
           headers: {},
           requestBody: "",
-          responseBody: ""
+          responseBody: "",
+          graphqlError: null,
         };
+        const statusTag = primary.graphqlError
+          ? `${primary.status} ${primary.graphqlError.kind} Error${primary.graphqlError.operationName ? ` (${primary.graphqlError.operationName})` : ""}`
+          : String(primary.status);
         const errorLines = harRes.focusEntries.map(
-          (e) => `[HAR] ${e.method} ${e.status} ${e.url} (${e.timeMs}ms)${e.responseBody ? ` -> ${e.responseBody.slice(0, 120)}` : ""}`
+          (e) =>
+            `[HAR] ${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status} ${e.url} (${e.timeMs}ms)${e.responseBody ? ` -> ${e.responseBody.slice(0, 120)}` : ""}`
         );
+        const sanitizedHarJson = JSON.stringify(harRes.sanitizedHar, null, 2);
+        const redactionBreakdown = computeRedactionBreakdown(sanitizedHarJson, harRes.redactionMeta);
         const md = [
           `# Sanitized HAR Bug Bundle (ReproSnap v${version} · Local HAR Sanitizer)`,
           ``,
-          `- **HAR Entries Scanned**: ${harRes.totalEntries} total · **${harRes.failedEntries.length} failed (4xx/5xx/0)**`,
-          `- **Primary Endpoint**: \`${primary.method} ${primary.status}\` ${primary.url} (${primary.timeMs}ms)`,
+          `- **HAR Entries Scanned**: ${harRes.totalEntries} total · **${harRes.failedEntries.length} failed (4xx/5xx/0/GraphQL)**`,
+          `- **Primary Endpoint**: \`${primary.method} ${statusTag}\` ${primary.url} (${primary.timeMs}ms)`,
           `- **Local Secrets Redacted**: ${harRes.redactedCount} sensitive token/header/cookie/email item(s) masked (0 network calls)`,
           ``,
           `## 1. Failed Network Entries (${harRes.focusEntries.length})`,
-          ...harRes.focusEntries.map((e, i) => `${i + 1}. \`${e.method} ${e.status}\` ${e.url} (${e.timeMs}ms)`),
+          ...harRes.focusEntries.map(
+            (e, i) =>
+              `${i + 1}. \`${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status}\` ${e.url} (${e.timeMs}ms)`
+          ),
           ...(primary.requestBody ? [``, `## 2. Sanitized Request Body`, "```json", primary.requestBody, "```"] : []),
           ...(primary.responseBody ? [``, `## 3. Sanitized Response Excerpt`, "```text", primary.responseBody, "```"] : [])
         ].join("\n");
@@ -347,13 +491,14 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
           body: primary.requestBody,
           expectedStatus: primary.status || 500,
           redactedCount: harRes.redactedCount,
-          label: `sanitized HAR repro (${primary.method} ${primary.status})`
+          graphqlError: primary.graphqlError || null,
+          label: `sanitized HAR repro (${primary.method} ${statusTag})`
         });
 
         const prompt = buildAiFixPrompt({
           format: "har",
           detectedMethod: primary.method,
-          detectedStatus: primary.status || 500,
+          detectedStatus: statusTag,
           detectedUrl: primary.url,
           redactedCount: harRes.redactedCount,
           errorLines,
@@ -370,8 +515,11 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
           md,
           pw,
           prompt,
-          sanitizedHarJson: JSON.stringify(harRes.sanitizedHar, null, 2),
+          sanitizedHarJson,
           redactedCount: harRes.redactedCount,
+          redactionBreakdown,
+          focusEntries: harRes.focusEntries,
+          focusIndex: safeIdx,
           rawLen: inputStr.length,
           rawTokens,
           outputTokens,
@@ -384,16 +532,19 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
         };
       }
     } catch {
-      // Not valid JSON/HAR; fall through to cURL/log parser
+      // Not valid JSON/HAR; fall through to cURL/fetch/log parser
     }
   }
 
-  // 2) cURL or Console/Fetch raw log
+  // 2) cURL, Chrome DevTools "Copy as fetch", or raw console log
   const isCurl = /^\s*curl\b/im.test(trimmed);
+  const fetchParsed = !isCurl ? parseFetchSnippet(inputStr) : null;
   const cleaned = redactWithCount(inputStr);
   const safe = cleaned.text.trim();
   const lines = safe.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const curlParsed = isCurl ? parseCurlCommand(inputStr) : null;
+  const reqParsed = curlParsed || fetchParsed;
+  const detectedFormat = isCurl ? "curl" : fetchParsed ? "fetch" : "log";
 
   const urlMatch = safe.match(/https?:\/\/[^\s'"`)]+/i);
   const methodMatch = safe.match(/\b(GET|POST|PUT|PATCH|DELETE)\b/i);
@@ -402,14 +553,16 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
     .filter((l) => /(?:Error|Exception|TypeError|ReferenceError|RangeError|SyntaxError|Failed|Uncaught|HTTP\/\d|status\s*[45]\d{2})/i.test(l))
     .slice(0, 6);
 
-  const detectedUrl = curlParsed ? curlParsed.url : (urlMatch ? urlMatch[0] : "https://app.example.com/");
-  const detectedMethod = curlParsed ? curlParsed.method : (methodMatch ? methodMatch[1].toUpperCase() : "POST");
+  const detectedUrl = reqParsed ? reqParsed.url : (urlMatch ? urlMatch[0] : "https://app.example.com/");
+  const detectedMethod = reqParsed ? reqParsed.method : (methodMatch ? methodMatch[1].toUpperCase() : "POST");
   const detectedStatus = statusMatch ? Number(statusMatch[1]) : 500;
-  const totalRedacted = Math.max(cleaned.count, curlParsed?.redactedCount || 0);
+  const totalRedacted = Math.max(cleaned.count, reqParsed?.redactedCount || 0);
+  const redactionBreakdown = computeRedactionBreakdown(safe, fetchParsed?.redactionMeta || {});
   const bodySnippet = lines.slice(0, 12).join("\n").slice(0, 1200);
 
+  const formatLabel = isCurl ? "cURL" : fetchParsed ? "Copy-as-Fetch" : "Paste";
   const md = [
-    `# Sanitized Bug Bundle (ReproSnap v${version} · Local ${isCurl ? "cURL" : "Paste"} Utility)`,
+    `# Sanitized Bug Bundle (ReproSnap v${version} · Local ${formatLabel} Utility)`,
     ``,
     `- **Detected Endpoint**: \`${detectedMethod} ${detectedStatus}\` ${detectedUrl}`,
     `- **Local Secrets Redacted**: ${totalRedacted} sensitive pattern(s) masked before export (0 network calls)`,
@@ -421,28 +574,28 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
     ``,
     `## 2. Redacted Log Excerpt`,
     "```text",
-    bodySnippet || "(Empty input — paste raw console, cURL, or drop a .har file on the left)",
+    bodySnippet || "(Empty input — paste raw console, cURL, Copy as fetch, or drop a .har file on the left)",
     "```"
   ].join("\n");
 
   const pw = buildPlaywrightRequestSnippet({
     url: detectedUrl,
     method: detectedMethod,
-    headers: curlParsed?.headers || {},
-    body: curlParsed?.body || "",
+    headers: reqParsed?.headers || {},
+    body: reqParsed?.body || "",
     expectedStatus: detectedStatus,
     redactedCount: totalRedacted,
-    label: "sanitized repro from pasted log (ReproSnap Zero-Leak)"
+    label: `sanitized repro from ${formatLabel} (ReproSnap Zero-Leak)`
   });
 
   const prompt = buildAiFixPrompt({
-    format: isCurl ? "curl" : "log",
+    format: detectedFormat,
     detectedMethod,
     detectedStatus,
     detectedUrl,
     redactedCount: totalRedacted,
     errorLines,
-    requestBody: curlParsed?.body || "",
+    requestBody: reqParsed?.body || "",
     responseBody: errorLines.join("\n"),
     focusEntries: []
   });
@@ -451,12 +604,15 @@ export function convertRawInput(rawInput, { version = "0.3.6" } = {}) {
   const compressionPct = Math.max(0, Math.min(99, Math.round((1 - outputTokens / Math.max(rawTokens, outputTokens)) * 100)));
 
   return {
-    format: isCurl ? "curl" : "log",
+    format: detectedFormat,
     md,
     pw,
     prompt,
     sanitizedHarJson: null,
     redactedCount: totalRedacted,
+    redactionBreakdown,
+    focusEntries: [],
+    focusIndex: 0,
     rawLen: inputStr.length,
     rawTokens,
     outputTokens,

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { convertRawInput, parseCurlCommand, sanitizeHarObject } from "../src/core/log-converter.js";
+import { convertRawInput, parseCurlCommand, parseFetchSnippet, sanitizeHarObject } from "../src/core/log-converter.js";
 
 const SAMPLE_HAR = {
   log: {
@@ -120,4 +120,86 @@ test("landing/index.html wires local HAR dropzone, sample button, AI Fix Prompt 
   assert.match(html, /id="downloadCleanHarBtn"/);
   assert.match(html, /function sanitizeHarObject\(/);
   assert.match(html, /function parseCurlCommand\(/);
+  assert.match(html, /function parseFetchSnippet\(/);
+  assert.match(html, /id="harEntrySelect"[^>]*aria-label=/);
+});
+
+test("sanitizeHarObject & convertRawInput detect HTTP 200 GraphQL errors, select focusIndex, and compute redaction breakdown", () => {
+  const gqlHar = {
+    log: {
+      version: "1.2",
+      entries: [
+        ...SAMPLE_HAR.log.entries,
+        {
+          time: 118,
+          request: {
+            method: "POST",
+            url: "https://api.example.com/graphql",
+            headers: [
+              { name: "Content-Type", value: "application/json" },
+              { name: "Authorization", value: "Bearer secret_gql_tok_999" }
+            ],
+            cookies: [{ name: "gql_sid", value: "secret_gql_cookie" }],
+            queryString: [],
+            postData: {
+              mimeType: "application/json",
+              text: JSON.stringify({ operationName: "CheckoutMutation", query: "mutation CheckoutMutation { pay { id } }", variables: { email: "gql@example.com" } })
+            }
+          },
+          response: {
+            status: 200,
+            statusText: "OK",
+            headers: [],
+            cookies: [],
+            content: { text: JSON.stringify({ data: null, errors: [{ message: "INSUFFICIENT_FUNDS", path: ["pay"] }] }) }
+          }
+        }
+      ]
+    }
+  };
+
+  const out0 = convertRawInput(JSON.stringify(gqlHar), { focusIndex: 0 });
+  assert.equal(out0.failedCount, 2, "must detect both HTTP 502 and HTTP 200 GraphQL error");
+  assert.equal(out0.focusEntries.length, 2);
+  assert.ok(out0.redactionBreakdown.authHeaders >= 2);
+  assert.ok(out0.redactionBreakdown.cookies >= 3);
+  assert.ok(out0.redactionBreakdown.emails >= 2);
+
+  const out1 = convertRawInput(JSON.stringify(gqlHar), { focusIndex: 1 });
+  assert.equal(out1.focusIndex, 1);
+  assert.equal(out1.detectedUrl, "https://api.example.com/graphql");
+  assert.match(out1.md, /200 GraphQL Error \(CheckoutMutation\)/);
+  assert.match(out1.pw, /payload\.errors \?\? payload\.error/);
+  assert.ok(!out1.pw.includes("gql@example.com"));
+  assert.ok(!out1.sanitizedHarJson.includes("secret_gql_cookie"));
+});
+
+test("parseFetchSnippet & convertRawInput support Chrome DevTools Copy as fetch with header/cookie/body redaction", () => {
+  const rawFetch = `fetch("https://api.acme.dev/v1/orders?api_key=sk_live_secret999", {
+  "headers": {
+    "accept": "application/json",
+    "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.fetchSig12345",
+    "content-type": "application/json",
+    "cookie": "sid=fetch_cookie_secret"
+  },
+  "body": "{\\"email\\":\\"fetchdev@acme.dev\\",\\"item\\":\\"pro_plan\\"}",
+  "method": "POST"
+});`;
+
+  const parsed = parseFetchSnippet(rawFetch);
+  assert.ok(parsed);
+  assert.equal(parsed.method, "POST");
+  assert.equal(parsed.headers["content-type"], "application/json");
+  assert.equal(parsed.headers.authorization, undefined);
+  assert.equal(parsed.headers.cookie, undefined);
+  assert.ok(!parsed.body.includes("fetchdev@acme.dev"));
+  assert.ok(parsed.redactionMeta.authHeaders >= 1);
+  assert.ok(parsed.redactionMeta.cookies >= 1);
+
+  const out = convertRawInput(rawFetch);
+  assert.equal(out.format, "fetch");
+  assert.match(out.md, /Local Copy-as-Fetch Utility/);
+  assert.match(out.pw, /"item": "pro_plan"/);
+  assert.ok(!out.pw.includes("fetch_cookie_secret"));
+  assert.ok(!out.pw.includes("fetchSig12345"));
 });
