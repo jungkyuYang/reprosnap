@@ -311,15 +311,6 @@
     }
     .tab:active { transform:scale(.97); }
     .tab.active { background:var(--accent); color:var(--primary-fg); border-color:var(--accent); }
-    @media (max-width: 640px) {
-      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select {
-        font-size:16px;
-      }
-      .tabs-bar { flex-direction:column; align-items:stretch; }
-      .tabs { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; width:100%; }
-      .tab { padding:8px 6px; font-size:11.5px; text-align:center; line-height:1.25; }
-      .out-actions { width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); }
-    }
     pre {
       background:var(--code-bg); border:1px solid var(--border); border-radius:9px; padding:14px;
       overflow-x:auto; font-size:12.5px; color:var(--code-text); line-height:1.5; max-width:100%;
@@ -369,10 +360,12 @@
     }
     .landing-toast[data-open="true"] { transform:translate(-50%, 0); opacity:1; pointer-events:auto; }
     @media (max-width:640px) {
-      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select { font-size:16px; }
+      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select { font-size:16px; }
       .mode-switch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:100%; }
       .tabs-bar { flex-direction:column; align-items:stretch; }
-      .tabs { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+      .tabs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; width:100%; }
+      .tab { padding:8px 6px; font-size:11.5px; text-align:center; line-height:1.25; }
+      .out-actions { width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); }
       .copy-btn { width:100%; }
       .compare-wrap { border:0; background:transparent; overflow:visible; }
       .compare-table, .compare-table tbody { display:grid; gap:12px; }
