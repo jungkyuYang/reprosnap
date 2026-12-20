@@ -427,3 +427,11 @@ test("landing HTML enforces AXO input accessibility, single canonical 640px @med
     `Mobile .tabs grid column count must match the ${outputTabCount} actual output tabs (preventing row-2 orphan wrap)`
   );
 });
+
+test("landing page exposes GitHub Releases RSS owned-audience feed and privacy-safe CWS UTM forwarding", () => {
+  const html = fs.readFileSync(path.join(rootDir, "landing/index.html"), "utf8");
+  assert.ok(html.includes('href="https://github.com/jungkyuYang/reprosnap/releases.atom"'));
+  assert.ok(html.includes('data-i18n="footReleases"'));
+  assert.ok(html.includes('["utm_source", "utm_medium", "utm_campaign", "ref"]'));
+  assert.ok(html.includes('a[href^="https://chromewebstore.google.com/detail/reprosnap/"]'));
+});

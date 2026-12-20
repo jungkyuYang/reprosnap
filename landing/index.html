@@ -441,7 +441,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">49/49 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">51/51 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -758,6 +758,7 @@
       <a href="privacy.html" data-i18n="footPrivacy">Privacy Policy</a> ·
       <a href="https://github.com/jungkyuYang/reprosnap/blob/main/docs/ARCHITECTURE-DECISIONS.md" data-i18n="footAdr">Design History (ADRs)</a> ·
       <a href="https://github.com/jungkyuYang/reprosnap" data-i18n="footGitHub">Source on GitHub</a> ·
+      <a href="https://github.com/jungkyuYang/reprosnap/releases.atom" target="_blank" rel="noopener noreferrer" data-i18n="footReleases">Releases RSS</a> ·
       <a href="https://github.com/jungkyuYang/reprosnap/issues/new?title=%5BProduct%20feedback%5D%20" data-i18n="footFeedback">Feedback</a>
     </footer>
   </div>
@@ -780,7 +781,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "49/49 PASS",
+        m3Val: "51/51 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -901,6 +902,7 @@
         footPrivacy: "Privacy Policy",
         footAdr: "Design History (ADRs)",
         footGitHub: "Source on GitHub",
+        footReleases: "Releases RSS",
         footFeedback: "Feedback"
       },
       ko: {
@@ -919,7 +921,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "49/49 통과",
+        m3Val: "51/51 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1040,6 +1042,7 @@
         footPrivacy: "개인정보 처리방침",
         footAdr: "설계 히스토리 (ADR)",
         footGitHub: "GitHub 소스코드",
+        footReleases: "릴리스 RSS",
         footFeedback: "피드백 남기기"
       }
     };
@@ -1948,6 +1951,24 @@
     const savedTheme = (() => { try { return localStorage.getItem("reprosnap.theme"); } catch { return null; } })();
     const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
     applyTheme(savedTheme || (prefersLight ? "light" : "dark"));
+
+    // Privacy-safe UTM forwarding to Chrome Web Store install CTAs (0 analytics calls)
+    (() => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const utm = new URLSearchParams();
+        for (const key of ["utm_source", "utm_medium", "utm_campaign", "ref"]) {
+          const val = (sp.get(key) || "").trim();
+          if (/^[a-zA-Z0-9._-]{1,48}$/.test(val)) utm.set(key === "ref" ? "utm_source" : key, val);
+        }
+        if ([...utm.keys()].length === 0) return;
+        document.querySelectorAll('a[href^="https://chromewebstore.google.com/detail/reprosnap/"]').forEach((a) => {
+          const u = new URL(a.href);
+          for (const [k, v] of utm.entries()) u.searchParams.set(k, v);
+          a.href = u.toString();
+        });
+      } catch {}
+    })();
   </script>
 </body>
 </html>
