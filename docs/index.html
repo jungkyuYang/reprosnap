@@ -289,6 +289,15 @@
       width:100%; min-height:42px; padding:7px 10px; border-radius:8px; font-size:13.5px;
       border:1px solid var(--border-strong); background:var(--card-alt); color:var(--text); font-family:inherit;
     }
+    @media (max-width: 640px) {
+      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select {
+        font-size:16px;
+      }
+      .tabs-bar { flex-direction:column; align-items:stretch; }
+      .tabs { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; width:100%; }
+      .tab { padding:8px 6px; font-size:12px; text-align:center; line-height:1.25; }
+      .out-actions { width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); }
+    }
     .b2b-actions { display:flex; gap:8px; flex-wrap:wrap; }
     .hidden { display:none !important; }
     .sim-log { font-size:12px; padding:10px; border-radius:8px; background:var(--card); border:1px solid var(--border); color:var(--muted); display:grid; gap:4px; overflow-wrap:anywhere; }
