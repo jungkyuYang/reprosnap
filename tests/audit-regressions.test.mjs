@@ -365,3 +365,65 @@ test("installMainWorldHook retroactively rewinds prior 4xx/5xx fetch/XHR Perform
   assert.equal(sandbox.window.__REPROSNAP_NEW_REPORT__(), true);
   assert.equal(sandbox.window.__REPROSNAP_COLLECT__().failedRequests.length, 0);
 });
+
+test("landing HTML enforces AXO input accessibility, single canonical 640px @media block, 16px mobile inputs, and 3-column mobile output tabs", () => {
+  const html = fs.readFileSync(path.join(rootDir, "landing/index.html"), "utf8");
+  const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+  assert.ok(styleMatch, "landing/index.html must contain an inline <style> block");
+  const css = styleMatch[1];
+
+  // 1. Every <input>, <select>, and <textarea> must have an accessible name (aria-label, aria-labelledby, title, or enclosing <label>)
+  const labelForIds = new Set([...html.matchAll(/<label\b[^>]*\bfor="([^"]+)"/gi)].map((m) => m[1]));
+  const bodyHtml = html.replace(/<script\b[\s\S]*?<\/script>/gi, "");
+  const formTags = [...bodyHtml.matchAll(/<(input|select|textarea)\b([^>]*)>/gi)];
+  assert.ok(formTags.length >= 6, `expected >= 6 form controls in landing page, got ${formTags.length}`);
+  for (const m of formTags) {
+    const tag = m[1].toLowerCase();
+    const attrs = m[2];
+    if (tag === "input" && /\btype="(hidden|submit|button|reset)"/i.test(attrs)) continue;
+    const idMatch = attrs.match(/\bid="([^"]+)"/i);
+    const id = idMatch ? idMatch[1] : "";
+    const hasExplicitLabel =
+      /\baria-label="/i.test(attrs) ||
+      /\baria-labelledby="/i.test(attrs) ||
+      /\btitle="/i.test(attrs) ||
+      (id && labelForIds.has(id));
+    // Check if nested directly inside an open <label>...</label>
+    const before = bodyHtml.slice(Math.max(0, m.index - 400), m.index);
+    const lastOpenLabel = before.lastIndexOf("<label");
+    const lastCloseLabel = before.lastIndexOf("</label>");
+    const isWrappedByLabel = lastOpenLabel !== -1 && lastOpenLabel > lastCloseLabel;
+    assert.ok(
+      hasExplicitLabel || isWrappedByLabel,
+      `AXO accessibility regression: <${tag} ${attrs.trim()}> has no aria-label or associated <label>`
+    );
+  }
+
+  // 2. Enforce a single canonical `@media (max-width:640px)` block at the end of the stylesheet so duplicate mobile blocks cannot silently override `.tabs` or 16px inputs
+  const mobileBlocks = [...css.matchAll(/@media\s*\(\s*max-width\s*:\s*640px\s*\)\s*\{/g)];
+  assert.equal(
+    mobileBlocks.length,
+    1,
+    `Expected exactly 1 canonical @media (max-width:640px) layout block, found ${mobileBlocks.length}`
+  );
+
+  // 3. Canonical mobile block must come AFTER base `.tabs` (and no `.tabs {` rule may appear after it closes)
+  const baseTabsIdx = css.indexOf(".tabs {");
+  const mobileIdx = mobileBlocks[0].index;
+  assert.ok(baseTabsIdx !== -1 && mobileIdx > baseTabsIdx, "@media (max-width:640px) block must appear after base .tabs rule");
+  const mobileSlice = css.slice(mobileIdx);
+  const mobileCloseIdx = mobileSlice.indexOf("\n    }");
+  assert.ok(mobileCloseIdx !== -1, "@media (max-width:640px) block must have a closing brace");
+  const afterMobile = mobileSlice.slice(mobileCloseIdx);
+  assert.equal(afterMobile.includes(".tabs {"), false, "No base .tabs rule may appear after @media (max-width:640px)");
+  assert.match(mobileSlice, /\.b2b-controls\s+input[\s\S]*?font-size\s*:\s*16px/);
+  assert.match(mobileSlice, /\.b2b-controls\s+select[\s\S]*?font-size\s*:\s*16px/);
+
+  const outputTabCount = (bodyHtml.match(/class="tab(?:\s+active)?"/g) || []).length;
+  assert.equal(outputTabCount, 3, `Expected 3 simulator output tabs, got ${outputTabCount}`);
+  assert.match(
+    mobileSlice,
+    new RegExp(`\\.tabs\\s*\\{[^}]*grid-template-columns\\s*:\\s*repeat\\(\\s*${outputTabCount}\\s*,`),
+    `Mobile .tabs grid column count must match the ${outputTabCount} actual output tabs (preventing row-2 orphan wrap)`
+  );
+});

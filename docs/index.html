@@ -192,11 +192,6 @@
     @media (max-width: 780px) {
       .jump-nav { justify-content:flex-start; }
     }
-    @media (max-width: 640px) {
-      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select {
-        font-size:16px;
-      }
-    }
     .jump-nav::-webkit-scrollbar { display:none; }
     .jump-link {
       flex:none; display:inline-flex; align-items:center; min-height:36px; padding:5px 12px;
@@ -283,7 +278,6 @@
     .b2b-card h3 { font-size:17.5px; margin:0; }
     .b2b-card p { font-size:13.5px; color:var(--muted); margin:0; }
     .b2b-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,145px); gap:8px; }
-    @media (max-width:640px) { .b2b-controls { grid-template-columns:minmax(0,1fr); } }
     .b2b-controls label { display:grid; gap:4px; font-size:12px; font-weight:600; color:var(--muted); }
     .b2b-controls input, .b2b-controls select {
       width:100%; min-height:42px; padding:7px 10px; border-radius:8px; font-size:13.5px;
@@ -360,6 +354,7 @@
     }
     .landing-toast[data-open="true"] { transform:translate(-50%, 0); opacity:1; pointer-events:auto; }
     @media (max-width:640px) {
+      .b2b-controls { grid-template-columns:minmax(0,1fr); }
       .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select { font-size:16px; }
       .mode-switch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:100%; }
       .tabs-bar { flex-direction:column; align-items:stretch; }
