@@ -258,7 +258,8 @@
       border-color:var(--accent); background:var(--card-alt); color:var(--text);
     }
     .har-dropzone strong { display:block; color:var(--accent2); font-size:13px; margin-bottom:2px; }
-    .paste-btn-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .paste-btn-row { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+    .paste-btn-row .btn { min-width:0; padding:10px 8px; font-size:13px; }
     .out-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     @media (max-width:480px) { .paste-btn-row { grid-template-columns:1fr; } }
     .roi-panel {
