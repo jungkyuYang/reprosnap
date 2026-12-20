@@ -113,7 +113,7 @@ test("parseCurlCommand & convertRawInput extract safe headers and redacted JSON 
 test("landing/index.html wires local HAR dropzone, sample button, AI Fix Prompt tab, and local file downloads", () => {
   const html = fs.readFileSync(path.join(process.cwd(), "landing/index.html"), "utf8");
   assert.match(html, /id="harDropZone"/);
-  assert.match(html, /id="harFileInput"/);
+  assert.match(html, /id="harFileInput"[^>]*aria-label=/);
   assert.match(html, /id="pasteHarSampleBtn"/);
   assert.match(html, /id="tabPrompt"/);
   assert.match(html, /id="downloadSampleBtn"/);
