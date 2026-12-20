@@ -187,7 +187,15 @@
       position:sticky; top:0; z-index:40; margin:0 -18px 26px; padding:10px 18px;
       background:color-mix(in srgb, var(--bg) 92%, transparent);
       backdrop-filter:blur(10px); border-top:1px solid var(--border); border-bottom:1px solid var(--border);
-      display:flex; gap:8px; justify-content:center; overflow-x:auto; scrollbar-width:none;
+      display:flex; gap:8px; justify-content:safe center; overflow-x:auto; scrollbar-width:none;
+    }
+    @media (max-width: 780px) {
+      .jump-nav { justify-content:flex-start; }
+    }
+    @media (max-width: 640px) {
+      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select {
+        font-size:16px;
+      }
     }
     .jump-nav::-webkit-scrollbar { display:none; }
     .jump-link {
@@ -762,10 +770,10 @@
         heroTitle: "Turn any browser crash into a Playwright test in 1 click.",
         heroDesc: "Capture console errors, failed fetch/XHR payloads, and click trails locally — automatically redacting JWTs, Bearer tokens, and emails before anything leaves your tab.",
         ctaInstall: "Install from Chrome Web Store (Free)",
-        ctaDemo: "Try 10-Second Bug Simulator",
+        ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "44/44 PASS",
+        m3Val: "49/49 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -901,7 +909,7 @@
         heroTitle: "브라우저 버그를 1클릭으로 Playwright 테스트와 AI 리포트로.",
         heroDesc: "콘솔 에러, 실패한 fetch/XHR 응답, 클릭 흐름을 100% 로컬에서 수집하고 JWT·Bearer 토큰·이메일을 자동 마스킹해 즉시 복사합니다.",
         ctaInstall: "Chrome 웹 스토어에서 무료 설치",
-        ctaDemo: "10초 라이브 버그 시뮬레이터 체험",
+        ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
         m3Val: "49/49 통과",
