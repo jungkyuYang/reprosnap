@@ -506,6 +506,16 @@
               </div>
             </div>
             <div id="simStatsPill" class="sim-stats-pill" aria-live="polite" style="font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-border);border-radius:8px;padding:6px 10px;font-weight:600;"></div>
+            <div id="simShieldBar" aria-live="polite" style="display:grid;gap:6px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <strong id="simShieldTitle" style="color:var(--ok-text);">🛡️ Zero-Leak Shield Active</strong>
+                <span id="simShieldRatio" style="color:var(--muted);font-weight:600;">99% context saved</span>
+              </div>
+              <div style="height:6px;border-radius:999px;background:var(--border);overflow:hidden" aria-hidden="true">
+                <span id="simShieldFill" style="display:block;height:100%;width:99%;border-radius:999px;background:var(--ok-border);transition:width .3s ease"></span>
+              </div>
+              <div id="simShieldChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+            </div>
             <pre id="demoCode" role="tabpanel" aria-labelledby="tabMd" tabindex="0"></pre>
             <div id="simNextStep" class="sim-next-step">
               <p id="simNextPromptText" data-i18n="simNextPrompt">Like the output? Capture bugs on your own tabs with zero cloud upload.</p>
@@ -1516,6 +1526,35 @@
           lang === "ko"
             ? `⚡ ${formatTag}~${tokens} 토큰 · 민감정보 ${redacted}건 로컬 마스킹 (${elapsed}ms) · Playwright MCP(~70K DOM) 대비 ${pct}% 경량`
             : `⚡ ${formatTag}~${tokens} tokens · ${redacted} secrets redacted locally (${elapsed}ms) · ${pct}% smaller than ~70K raw DOM`;
+      }
+
+      const shieldTitle = document.getElementById("simShieldTitle");
+      const shieldRatio = document.getElementById("simShieldRatio");
+      const shieldFill = document.getElementById("simShieldFill");
+      const shieldChips = document.getElementById("simShieldChips");
+      if (shieldTitle && shieldRatio && shieldFill && shieldChips) {
+        const combinedOut = `${out.md || ""}\n${out.pw || ""}\n${out.sanitizedHarJson || ""}`;
+        const badges = [];
+        if (combinedOut.includes("[REDACTED_JWT]")) badges.push(lang === "ko" ? "🛡️ JWT 차단" : "🛡️ JWT Blocked");
+        if (combinedOut.includes("[REDACTED_API_KEY]")) badges.push(lang === "ko" ? "🛡️ API 키 차단" : "🛡️ API Key Blocked");
+        if (combinedOut.includes("[REDACTED_EMAIL]")) badges.push(lang === "ko" ? "🛡️ 이메일 차단" : "🛡️ Email Blocked");
+        if (combinedOut.includes("Bearer [REDACTED]") || combinedOut.includes('"[REDACTED]"')) badges.push(lang === "ko" ? "🛡️ 쿠키·인증헤더 차단" : "🛡️ Cookie/Auth Blocked");
+        if (combinedOut.includes("=[REDACTED]")) badges.push(lang === "ko" ? "🛡️ 쿼리 토큰 차단" : "🛡️ Query Token Blocked");
+        if (!badges.length && redacted > 0) badges.push(lang === "ko" ? `🛡️ 민감정보 ${redacted}건 차단` : `🛡️ ${redacted} Secrets Blocked`);
+        if (!badges.length) badges.push(lang === "ko" ? "✅ 시크릿 미검출 · 클린 로그" : "✅ Clean Log · 0 Leaks");
+
+        shieldTitle.textContent =
+          lang === "ko"
+            ? `🛡️ Zero-Leak 방어 완료 · 민감정보 ${redacted}건 즉시 제거`
+            : `🛡️ Zero-Leak Shield · ${redacted} secret(s) scrubbed locally`;
+        shieldRatio.textContent =
+          lang === "ko"
+            ? `AI 컨텍스트 ${pct}% 절약 (~70K → ~${tokens}토큰)`
+            : `${pct}% AI context saved (~70K → ~${tokens} tokens)`;
+        shieldFill.style.width = `${pct}%`;
+        shieldChips.innerHTML = badges
+          .map((label) => `<span style="padding:2px 8px;border-radius:999px;background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-text);font-size:11.5px;font-weight:700;">${label}</span>`)
+          .join("");
       }
 
       const nextPrompt = document.getElementById("simNextPromptText");
