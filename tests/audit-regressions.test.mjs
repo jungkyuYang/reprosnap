@@ -418,6 +418,11 @@ test("landing HTML enforces AXO input accessibility, single canonical 640px @med
   assert.equal(afterMobile.includes(".tabs {"), false, "No base .tabs rule may appear after @media (max-width:640px)");
   assert.match(mobileSlice, /\.b2b-controls\s+input[\s\S]*?font-size\s*:\s*16px/);
   assert.match(mobileSlice, /\.b2b-controls\s+select[\s\S]*?font-size\s*:\s*16px/);
+  assert.match(mobileSlice, /#harEntrySelect[\s\S]*?font-size\s*:\s*16px/);
+  assert.match(css, /\.har-entry-select\s*\{[^}]*width\s*:\s*100%[^}]*max-width\s*:\s*100%/);
+  const harSelectTag = bodyHtml.match(/<select\b[^>]*\bid="harEntrySelect"[^>]*>/i);
+  assert.ok(harSelectTag, "landing page must contain #harEntrySelect");
+  assert.equal(/style="[^"]*font-size\s*:/i.test(harSelectTag[0]), false, "#harEntrySelect must not inline font-size and override mobile 16px rule");
 
   const outputTabCount = (bodyHtml.match(/class="tab(?:\s+active)?"/g) || []).length;
   assert.equal(outputTabCount, 3, `Expected 3 simulator output tabs, got ${outputTabCount}`);

@@ -289,6 +289,19 @@
     .sim-log strong { color:var(--text); }
     .sim-out { min-width:0; }
     .sim-stats-pill { margin-bottom:10px; }
+    .har-entry-wrap {
+      display:grid; grid-template-columns:minmax(0,1fr); gap:6px;
+      margin-bottom:10px; padding:8px 10px; border-radius:8px;
+      background:var(--card-alt); border:1px solid var(--border);
+      font-size:12.5px; min-width:0; max-width:100%; overflow:hidden;
+    }
+    .har-entry-wrap label { font-weight:700; color:var(--muted); }
+    .har-entry-select {
+      display:block; width:100%; max-width:100%; min-width:0; min-height:42px;
+      padding:6px 10px; border-radius:8px; border:1px solid var(--border-strong);
+      background:var(--card); color:var(--text); font-family:inherit; font-size:13.5px;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
     .sim-next-step {
       margin-top:12px; padding:12px 14px; border-radius:10px;
       background:var(--card-alt); border:1px solid var(--border-strong);
@@ -513,9 +526,9 @@
               </div>
               <div id="simShieldChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
             </div>
-            <div id="harEntryWrap" class="hidden" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12.5px;">
-              <label for="harEntrySelect" id="harEntryLabel" style="font-weight:700;color:var(--muted);">Failing Request:</label>
-              <select id="harEntrySelect" aria-label="Select failing HAR request" style="flex:1 1 220px;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--card);color:var(--text);font-family:inherit;font-size:13px;"></select>
+            <div id="harEntryWrap" class="har-entry-wrap hidden">
+              <label for="harEntrySelect" id="harEntryLabel">Failing Request:</label>
+              <select id="harEntrySelect" class="har-entry-select" aria-label="Select failing HAR request"></select>
             </div>
             <pre id="demoCode" role="tabpanel" aria-labelledby="tabMd" tabindex="0"></pre>
             <div id="simNextStep" class="sim-next-step">
