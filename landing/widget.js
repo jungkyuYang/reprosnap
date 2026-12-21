@@ -357,54 +357,76 @@
   const posCss = config.position === "bottom-left" ? "left:18px;" : "right:18px;";
   shadow.innerHTML = `
     <style>
-      :host { all: initial; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; }
+      :host {
+        all: initial;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+        --rs-bg: #09090b;
+        --rs-surface: #111114;
+        --rs-surface-elevated: #18181b;
+        --rs-border: #27272a;
+        --rs-border-strong: #3f3f46;
+        --rs-text: #fafafa;
+        --rs-muted: #a1a1aa;
+        --rs-primary: #10b981;
+        --rs-primary-fg: #052e16;
+        --rs-accent: #34d399;
+        --rs-danger: #f43f5e;
+      }
       * { box-sizing: border-box; }
       .rs-fab {
         position: fixed; bottom: 18px; ${posCss} z-index: 2147483646;
         display: inline-flex; align-items: center; gap: 8px;
         min-height: 44px; padding: 10px 16px; border-radius: 999px;
-        border: 1px solid #334155; background: #0f172a; color: #f8fafc;
+        border: 1px solid var(--rs-border-strong); background: var(--rs-bg); color: var(--rs-text);
         font-size: 13px; font-weight: 700; cursor: pointer;
-        box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+        box-shadow: 0 10px 28px rgba(0,0,0,0.4);
       }
-      .rs-fab:hover { background: #1e293b; }
-      .rs-dot { width: 10px; height: 10px; border-radius: 999px; background: #ff453a; display: inline-block; }
+      .rs-fab:hover { background: var(--rs-surface-elevated); border-color: var(--rs-accent); }
+      .rs-fab:focus-visible, .rs-btn:focus-visible, .rs-close:focus-visible, .rs-select:focus-visible, .rs-note:focus-visible {
+        outline: 2px solid var(--rs-accent); outline-offset: 2px;
+      }
+      .rs-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--rs-danger); display: inline-block; }
       .rs-panel {
         position: fixed; bottom: 72px; ${posCss} z-index: 2147483647;
         width: min(390px, calc(100vw - 24px)); max-height: min(620px, calc(100vh - 96px));
-        overflow-y: auto; border-radius: 14px; border: 1px solid #334155;
-        background: #0b101b; color: #f8fafc; padding: 16px;
-        box-shadow: 0 18px 44px rgba(0,0,0,0.5); display: none; gap: 10px;
+        overflow-y: auto; border-radius: 14px; border: 1px solid var(--rs-border);
+        background: var(--rs-bg); color: var(--rs-text); padding: 16px;
+        box-shadow: 0 18px 44px rgba(0,0,0,0.55); display: none; gap: 10px;
       }
       .rs-panel[data-open="true"] { display: grid; }
       .rs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
       .rs-head h3 { margin: 0; font-size: 15px; }
-      .rs-head p { margin: 2px 0 0; font-size: 11.5px; color: #94a3b8; }
+      .rs-head p { margin: 2px 0 0; font-size: 11.5px; color: var(--rs-muted); }
       .rs-close {
-        min-width: 34px; min-height: 34px; border-radius: 8px; border: 1px solid #334155;
-        background: #111827; color: #f8fafc; cursor: pointer; font-weight: 700;
+        min-width: 34px; min-height: 34px; border-radius: 8px; border: 1px solid var(--rs-border);
+        background: var(--rs-surface); color: var(--rs-text); cursor: pointer; font-weight: 700;
       }
       .rs-chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
-      .rs-chip { padding: 3px 8px; border-radius: 999px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+      .rs-chip { padding: 3px 8px; border-radius: 999px; background: var(--rs-surface); color: var(--rs-muted); border: 1px solid var(--rs-border); }
+      .rs-select {
+        flex: 1; min-height: 36px; padding: 4px 8px; border-radius: 8px;
+        border: 1px solid var(--rs-border-strong); background: var(--rs-surface); color: var(--rs-text);
+        font-size: 12px; font-weight: 600;
+      }
       .rs-note {
         width: 100%; min-height: 68px; padding: 8px 10px; border-radius: 8px;
-        border: 1px solid #334155; background: #060911; color: #f8fafc;
+        border: 1px solid var(--rs-border); background: var(--rs-surface); color: var(--rs-text);
         font: inherit; font-size: 13px; resize: vertical;
       }
       .rs-row { display: flex; gap: 6px; flex-wrap: wrap; }
       .rs-btn {
         min-height: 38px; padding: 6px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
-        border: 1px solid #475569; background: #111827; color: #f8fafc; cursor: pointer; text-decoration: none;
+        border: 1px solid var(--rs-border-strong); background: var(--rs-surface); color: var(--rs-text); cursor: pointer; text-decoration: none;
         display: inline-flex; align-items: center; justify-content: center;
       }
-      .rs-btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
-      .rs-btn.active { background: #2563eb; border-color: #2563eb; }
+      .rs-btn.primary { background: var(--rs-primary); border-color: var(--rs-primary); color: var(--rs-primary-fg); }
+      .rs-btn.active { background: var(--rs-accent); border-color: var(--rs-accent); color: var(--rs-primary-fg); }
       .rs-pre {
-        margin: 0; padding: 10px; border-radius: 8px; border: 1px solid #1e293b;
-        background: #05070c; color: #e2e8f0; font-size: 11.5px; line-height: 1.45;
+        margin: 0; padding: 10px; border-radius: 8px; border: 1px solid var(--rs-border);
+        background: var(--rs-surface); color: var(--rs-text); font-size: 11.5px; line-height: 1.45;
         max-height: 170px; overflow: auto; white-space: pre-wrap; word-break: break-word;
       }
-      .rs-status { font-size: 11.5px; color: #86efac; min-height: 16px; }
+      .rs-status { font-size: 11.5px; color: var(--rs-accent); min-height: 16px; }
     </style>
     <button type="button" class="rs-fab" id="rsFab" data-slot="dialog-trigger" aria-haspopup="dialog" aria-controls="rsPanel" aria-expanded="false">
       <span class="rs-dot" aria-hidden="true"></span>
@@ -420,13 +442,13 @@
       </div>
       <div class="rs-chips" id="rsChips"></div>
       <div class="rs-row">
-        <select id="rsCategory" data-slot="select" aria-label="Category" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
+        <select id="rsCategory" class="rs-select" data-slot="select" aria-label="Category">
           <option value="ui">${isKo ? "유형: UI 깨짐" : "Type: UI Bug"}</option>
           <option value="api">${isKo ? "유형: API/데이터 오류" : "Type: API Error"}</option>
           <option value="flow">${isKo ? "유형: 기능/버튼 불능" : "Type: Broken Flow"}</option>
           <option value="copy">${isKo ? "유형: 문구/오타" : "Type: Copy / Text"}</option>
         </select>
-        <select id="rsSeverity" data-slot="select" aria-label="Severity" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
+        <select id="rsSeverity" class="rs-select" data-slot="select" aria-label="Severity">
           <option value="normal">${isKo ? "심각도: 보통" : "Severity: Normal"}</option>
           <option value="high">${isKo ? "심각도: 긴급 (P0)" : "Severity: Urgent (P0)"}</option>
           <option value="low">${isKo ? "심각도: 낮음" : "Severity: Low"}</option>
