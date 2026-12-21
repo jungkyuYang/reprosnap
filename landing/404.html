@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
   <meta name="robots" content="noindex" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>Page not found · ReproSnap</title>
@@ -17,74 +18,23 @@
       } catch (e) {}
     })();
   </script>
+  <link rel="stylesheet" href="/reprosnap/shared.css" />
   <style>
-    :root {
-      color-scheme: dark light;
-      --bg: #09090b;
-      --surface: #111114;
-      --border: #27272a;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --primary: #fafafa;
-      --primary-fg: #09090b;
-      --accent: #34d399;
-    }
-    @media (prefers-color-scheme: light) {
-      :root:not([data-theme="dark"]) {
-        --bg: #fafafa;
-        --surface: #ffffff;
-        --border: #e4e4e7;
-        --text: #09090b;
-        --muted: #52525b;
-        --primary: #18181b;
-        --primary-fg: #fafafa;
-        --accent: #047857;
+    @layer page {
+      body { display: grid; place-items: center; padding: 24px; }
+      .card {
+        width: min(460px, 100%);
+        padding: 28px 24px;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        text-align: center;
       }
+      .code { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--accent2); font-variant-numeric: tabular-nums; }
+      h1 { margin: 0 0 10px; font-size: 24px; letter-spacing: -0.02em; }
+      p { margin: 0 0 20px; font-size: 14.5px; color: var(--muted); }
+      .actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
     }
-    :root[data-theme="light"] {
-      color-scheme: light;
-      --bg: #fafafa;
-      --surface: #ffffff;
-      --border: #e4e4e7;
-      --text: #09090b;
-      --muted: #52525b;
-      --primary: #18181b;
-      --primary-fg: #fafafa;
-      --accent: #047857;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
-    }
-    .skip-link { position: absolute; left: -9999px; top: 8px; padding: 8px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
-    .skip-link:focus { left: 12px; }
-    .card {
-      width: min(460px, 100%);
-      padding: 28px 24px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      text-align: center;
-    }
-    .code { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--accent); }
-    h1 { margin: 0 0 10px; font-size: 24px; letter-spacing: -0.02em; }
-    p { margin: 0 0 20px; font-size: 14.5px; line-height: 1.6; color: var(--muted); }
-    .actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-height: 44px; padding: 0 18px; border-radius: 10px;
-      font-size: 14px; font-weight: 600; text-decoration: none;
-      border: 1px solid var(--border); color: var(--text); background: transparent;
-    }
-    .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
-    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   </style>
 </head>
 <body>

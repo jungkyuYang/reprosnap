@@ -79,8 +79,9 @@ body[data-state="ready"] .state-pill { background: var(--ok-bg); border-color: v
 body[data-state="error"] .state-pill,
 body[data-state="restricted"] .state-pill { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
 
-h1 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -0.02em; }
-p { margin: 6px 0 10px; }
+h1 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
+p { margin: 6px 0 10px; text-wrap: pretty; }
+.options { overscroll-behavior: contain; }
 #hint, label span, #counts { color: var(--muted); }
 #pageTitle {
   color: var(--muted); overflow-wrap: anywhere; font-weight: 600; font-size: 13px; margin-bottom: 4px;

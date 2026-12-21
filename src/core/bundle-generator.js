@@ -281,7 +281,7 @@ export function generateHtmlReport(rawSnapshot, { userNote = "", annotatedScreen
   <div class="meta">${escapeHtml(s.url)} · ${s.viewport.width}x${s.viewport.height} · ${escapeHtml(s.capturedAt)}</div>
   ${safeNote ? `<div class="card"><strong>Reporter Note:</strong> ${escapeHtml(safeNote)}</div>` : ""}
   ${chain.length >= 2 ? `<div class="chain"><strong>Trigger Chain:</strong> ${escapeHtml(chain.join(" -> "))}</div>` : ""}
-  ${safeImg ? `<div class="card"><h2>Annotated Screenshot</h2><img src="${safeImg}" alt="Annotated bug screenshot" /></div>` : ""}
+  ${safeImg ? `<div class="card"><h2>Annotated Screenshot</h2><img src="${safeImg}" alt="Annotated bug screenshot" width="${Math.max(1, Number(s.viewport.width) || 1280)}" height="${Math.max(1, Number(s.viewport.height) || 720)}" loading="lazy" decoding="async" /></div>` : ""}
   <div class="card"><h2>Console &amp; Runtime Errors (${s.consoleErrors.length})</h2><ul>${s.consoleErrors.length ? s.consoleErrors.map((e) => `<li><span class="tag">${escapeHtml(e.kind)}</span>${escapeHtml(e.message)}</li>`).join("") : "<li>None</li>"}</ul></div>
   <div class="card"><h2>Failed Network Requests (${s.failedRequests.length})</h2><ul>${s.failedRequests.length ? s.failedRequests.map((r) => `<li><span class="tag">${escapeHtml(r.transport)} ${escapeHtml(r.method)} ${r.status}</span>${escapeHtml(r.url)} (${r.durationMs}ms)${r.responseBody ? `<pre>${escapeHtml(r.responseBody.slice(0, 300))}</pre>` : ""}</li>`).join("") : "<li>None</li>"}</ul></div>
   <div class="card"><h2>Playwright Reproduction Spec (.spec.ts)</h2><pre>${escapeHtml(spec)}</pre></div>
