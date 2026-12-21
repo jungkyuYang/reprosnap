@@ -543,12 +543,18 @@
               <div class="out-actions">
                 <button type="button" class="btn copy-btn" id="copySampleBtn" data-i18n="copyBtn">2. Copy Output</button>
                 <button type="button" class="btn" id="copyCurlBtn" data-i18n="copyCurlBtn">Safe cURL</button>
+                <button type="button" class="btn" id="copySlackBtn" data-i18n="copySlackBtn">Slack Card</button>
                 <button type="button" class="btn" id="downloadSampleBtn" data-i18n="downloadBtn">Download</button>
                 <button type="button" class="btn accent-outline hidden" id="downloadCleanHarBtn" data-i18n="downloadHarBtn">Clean .har</button>
                 <button type="button" class="btn" id="openGhIssueBtn" data-i18n="openGhIssueBtn">GitHub Issue</button>
               </div>
             </div>
             <div id="simStatsPill" class="sim-stats-pill" aria-live="polite" style="font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-border);border-radius:8px;padding:6px 10px;font-weight:600;"></div>
+            <div id="simTriageBar" aria-live="polite" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12px;">
+              <span id="simTriageBadge" style="font-weight:800;color:var(--accent2);"></span>
+              <span id="simTriageLayer" style="color:var(--text);font-weight:600;"></span>
+              <code id="simTriageHash" style="padding:2px 6px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--muted);font-size:11.5px;"></code>
+            </div>
             <div id="simShieldBar" aria-live="polite" style="display:grid;gap:6px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <strong id="simShieldTitle" style="color:var(--ok-text);">🛡️ Zero-Leak Shield Active</strong>
@@ -858,6 +864,7 @@
         tabPrompt: "AI Fix Prompt",
         copyBtn: "2. Copy Output",
         copyCurlBtn: "Safe cURL",
+        copySlackBtn: "Slack Card",
         downloadBtn: "Download",
         downloadHarBtn: "Clean .har",
         openGhIssueBtn: "GitHub Issue",
@@ -1002,6 +1009,7 @@
         tabPrompt: "AI 수정 프롬프트",
         copyBtn: "2. 결과 복사",
         copyCurlBtn: "세정 cURL",
+        copySlackBtn: "Slack 카드",
         downloadBtn: "다운로드",
         downloadHarBtn: "세정 .har 저장",
         openGhIssueBtn: "GitHub 이슈",
@@ -1769,6 +1777,16 @@
             : `⚡ ${formatTag}~${tokens} tokens · ${redacted} secrets redacted locally (${elapsed}ms) · ${pct}% smaller than ~70K raw DOM`;
       }
 
+      const triage = classifyTriage(out);
+      const triageBadge = document.getElementById("simTriageBadge");
+      const triageLayer = document.getElementById("simTriageLayer");
+      const triageHash = document.getElementById("simTriageHash");
+      if (triageBadge && triageLayer && triageHash) {
+        triageBadge.textContent = lang === "ko" ? triage.sevKo : triage.sevEn;
+        triageLayer.textContent = lang === "ko" ? triage.layerKo : triage.layerEn;
+        triageHash.textContent = triage.fingerprint;
+      }
+
       const shieldTitle = document.getElementById("simShieldTitle");
       const shieldRatio = document.getElementById("simShieldRatio");
       const shieldFill = document.getElementById("simShieldFill");
@@ -2048,6 +2066,53 @@
       showLandingToast(lang === "ko" ? "민감정보가 제거된 reprosnap-sanitized.har 저장 완료 ✓" : "Downloaded secret-free reprosnap-sanitized.har ✓");
     });
 
+    function computeDeterministicFingerprint(seed) {
+      let h = 2166136261;
+      const str = String(seed || "reprosnap");
+      for (let i = 0; i < str.length; i += 1) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return `#RS-${(h >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;
+    }
+
+    function classifyTriage(out) {
+      const status = Number(out.detectedStatus || 500);
+      const md = String(out.md || "");
+      const method = out.detectedMethod || "POST";
+      const hasGraphql = /graphql|json-rpc|errors":\[/i.test(md);
+      const hasRuntime = /TypeError|ReferenceError|RangeError|SyntaxError/i.test(md);
+      let sevEn = "P2 · Client / API";
+      let sevKo = "P2 · 클라이언트/API";
+      let layerEn = "Layer: API Request / Client State";
+      let layerKo = "추정 계층: API 요청 / 클라이언트 상태";
+      if (status >= 500) {
+        sevEn = `P0 · Server / Gateway (${status})`;
+        sevKo = `P0 · 서버/게이트웨이 (${status})`;
+        layerEn = "Layer: Upstream Backend / Gateway";
+        layerKo = "추정 계층: 백엔드 서버 / 게이트웨이";
+      } else if (status === 401 || status === 403) {
+        sevEn = `P1 · Auth / Permission (${status})`;
+        sevKo = `P1 · 인증/권한 (${status})`;
+        layerEn = "Layer: Session / Token Middleware";
+        layerKo = "추정 계층: 인증·토큰 미들웨어";
+      } else if (hasGraphql) {
+        sevEn = "P1 · HTTP 200 GraphQL/RPC Error";
+        sevKo = "P1 · HTTP 200 GraphQL/RPC 에러";
+        layerEn = "Layer: GraphQL / RPC Resolver";
+        layerKo = "추정 계층: GraphQL / RPC 리졸버";
+      } else if (hasRuntime) {
+        sevEn = "P2 · Client Runtime Exception";
+        sevKo = "P2 · 프론트 런타임 예외";
+        layerEn = "Layer: Browser UI / Null-Safety";
+        layerKo = "추정 계층: 브라우저 UI / Null 안전성";
+      }
+      const urlMatch = md.match(/https?:\/\/[^\s`'")]+/);
+      const urlPath = (urlMatch ? urlMatch[0] : "/api/v1/checkout").replace(/\?.*$/, "");
+      const fingerprint = computeDeterministicFingerprint(`${method}:${status}:${urlPath}:${hasGraphql ? "gql" : "rest"}`);
+      return { sevEn, sevKo, layerEn, layerKo, fingerprint, urlPath, method, status };
+    }
+
     function buildSafeCurlCommand(out) {
       const md = String(out.md || "");
       const urlMatch = md.match(/https?:\/\/[^\s`'")]+/);
@@ -2064,6 +2129,24 @@
         showLandingToast(lang === "ko" ? "시크릿이 제거된 안전 cURL 복사 완료 ✓" : "Copied zero-leak cURL replay command ✓");
       } catch {
         showLandingToast(lang === "ko" ? "클립보드 접근 제한 · 아래 코드에서 복사하세요" : "Clipboard unavailable — copy from output box");
+      }
+    });
+
+    document.getElementById("copySlackBtn")?.addEventListener("click", async () => {
+      const out = buildOutputs();
+      const tr = classifyTriage(out);
+      const redacted = out.redactedCount || 0;
+      const summary = [
+        `🚨 *${tr.sevEn}* · \`${tr.fingerprint}\``,
+        `• *Endpoint*: \`${tr.method} ${tr.status}\` ${tr.urlPath}`,
+        `• *${tr.layerEn}*`,
+        `• *Privacy*: ${redacted} secret(s) scrubbed locally (0 bytes uploaded) via ReproSnap`
+      ].join("\n");
+      try {
+        await navigator.clipboard.writeText(summary);
+        showLandingToast(lang === "ko" ? "Slack/Discord 장애 요약 카드 복사 완료 ✓" : "Copied Slack/Discord incident card ✓");
+      } catch {
+        showLandingToast(lang === "ko" ? "클립보드 접근 제한" : "Clipboard unavailable");
       }
     });
 

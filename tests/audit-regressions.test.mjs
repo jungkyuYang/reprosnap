@@ -442,6 +442,8 @@ test("landing page exposes GitHub Releases RSS owned-audience feed, Copy as fetc
   assert.ok(html.includes('id="customRedactInput"'));
   assert.ok(html.includes("[REDACTED_CUSTOM]"));
   assert.ok(html.includes('id="copyCurlBtn"'));
+  assert.ok(html.includes('id="copySlackBtn"'));
+  assert.ok(html.includes('id="simTriageBar"'));
   assert.ok(html.includes('id="openGhIssueBtn"'));
   assert.ok(html.includes('["utm_source", "utm_medium", "utm_campaign", "ref"]'));
   assert.ok(html.includes('a[href^="https://chromewebstore.google.com/detail/reprosnap/"]'));
