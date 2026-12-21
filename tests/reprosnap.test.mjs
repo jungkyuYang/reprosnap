@@ -190,3 +190,41 @@ test("landing page wires domain redaction preset checkboxes and 1-click GitHub A
   assert.match(html, /copyCiBtn:\s*"CI Workflow \(\.yml\)"/);
   assert.match(html, /copyCiBtn:\s*"CI 워크플로 \(\.yml\)"/);
 });
+
+test("buildCypressRequestSnippet and buildPostmanCollectionJson export sanitized Cypress & Postman v2.1 payloads", async () => {
+  const { buildCypressRequestSnippet, buildPostmanCollectionJson } = await import("../src/core/log-converter.js");
+  const cy = buildCypressRequestSnippet({
+    url: "https://api.example.com/pay?token=secret999",
+    method: "POST",
+    headers: { Authorization: "Bearer tok_live_123456", "Content-Type": "application/json" },
+    body: '{"email":"alice@example.com"}',
+    expectedStatus: 502,
+    redactedCount: 3
+  });
+  assert.match(cy, /cy\.request\(/);
+  assert.ok(!cy.includes("secret999"));
+  assert.ok(!cy.includes("tok_live_123456"));
+  assert.ok(!cy.includes("alice@example.com"));
+
+  const pmRaw = buildPostmanCollectionJson({
+    url: "https://api.example.com/pay?api_key=abc123",
+    method: "POST",
+    headers: { Authorization: "Bearer hidden_jwt" },
+    body: '{"user":"bob@example.com"}'
+  });
+  const pm = JSON.parse(pmRaw);
+  assert.match(pm.info.schema, /v2\.1\.0\/collection\.json/);
+  assert.equal(pm.item[0].request.method, "POST");
+  assert.equal(pm.item[0].request.header[0].value, "[REDACTED]");
+  assert.ok(!pmRaw.includes("abc123"));
+  assert.ok(!pmRaw.includes("hidden_jwt"));
+  assert.ok(!pmRaw.includes("bob@example.com"));
+});
+
+test("landing page wires Cypress (.cy.ts) and Postman (.json) multi-framework exports with KO/EN i18n", () => {
+  const html = fs.readFileSync(path.join(process.cwd(), "landing", "index.html"), "utf8");
+  assert.match(html, /id="copyCypressBtn"/);
+  assert.match(html, /id="copyPostmanBtn"/);
+  assert.match(html, /copyCypressBtn:\s*"Cypress \(\.cy\.ts\)"/);
+  assert.match(html, /copyPostmanBtn:\s*"Postman \(\.json\)"/);
+});
