@@ -281,6 +281,14 @@
     .code-frame-name { color:var(--text); font-weight:700; }
     .code-frame-local { color:var(--ok-text); font-weight:700; }
     .code-frame pre { border:0; border-radius:0; margin:0; }
+    .tok-redacted {
+      display:inline; padding:1px 5px; border-radius:4px; font-weight:800;
+      background:rgba(22,163,74,.22); color:#86efac; border:1px solid rgba(34,197,94,.45);
+    }
+    .tok-err {
+      display:inline; padding:0 4px; border-radius:4px; font-weight:800;
+      background:rgba(239,68,68,.2); color:#fca5a5;
+    }
     .grid3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin-bottom:44px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; min-width:0; }
     @media (max-width:767px) { .grid3 { grid-template-columns:minmax(0, 1fr); } }
@@ -638,7 +646,7 @@
                   <span class="code-frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                   <span id="demoFileName" class="code-frame-name">repro-bundle.md</span>
                 </span>
-                <span class="code-frame-local">0 B uploaded · local</span>
+                <span class="code-frame-local" data-i18n="codeFrameLocal">0 B uploaded · local</span>
               </div>
               <pre id="demoCode" role="tabpanel" aria-labelledby="tabMd" tabindex="0"></pre>
             </div>
@@ -937,6 +945,7 @@
         copyBtn: "2. Copy Output",
         copyCurlBtn: "Safe cURL",
         copySlackBtn: "Slack Card",
+        codeFrameLocal: "0 B uploaded · local",
         downloadBtn: "Download",
         downloadHarBtn: "Clean .har",
         openGhIssueBtn: "GitHub Issue",
@@ -1082,6 +1091,7 @@
         copyBtn: "2. 결과 복사",
         copyCurlBtn: "세정 cURL",
         copySlackBtn: "Slack 카드",
+        codeFrameLocal: "외부 전송 0 B · 로컬 처리",
         downloadBtn: "다운로드",
         downloadHarBtn: "세정 .har 저장",
         openGhIssueBtn: "GitHub 이슈",
@@ -1833,7 +1843,16 @@
       lastSanitizedHarJson = out.sanitizedHarJson || null;
       const harDlBtn = document.getElementById("downloadCleanHarBtn");
       if (harDlBtn) harDlBtn.classList.toggle("hidden", !lastSanitizedHarJson);
-      document.getElementById("demoCode").textContent = activeOut;
+      const demoCodeEl = document.getElementById("demoCode");
+      if (demoCodeEl) {
+        const escaped = activeOut
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        demoCodeEl.innerHTML = escaped
+          .replace(/\[REDACTED(?:_[A-Z0-9]+)?\]/g, '<mark class="tok-redacted">$&</mark>')
+          .replace(/\b(HTTP\s+[45]\d{2}|(?:GET|POST|PUT|PATCH|DELETE)\s+[45]\d{2})\b/g, '<mark class="tok-err">$1</mark>');
+      }
       const tokens = Math.max(1, Math.ceil(activeOut.length / 4));
       const redacted = out.redactedCount || (activeOut.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
       const pct = Math.min(99, Math.max(90, Math.round((1 - tokens / 70000) * 100)));
