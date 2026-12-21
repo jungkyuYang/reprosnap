@@ -520,6 +520,10 @@
               <span data-i18n="pasteLabel">Or paste raw console error, cURL, fetch/XHR log, or HAR JSON</span>
               <textarea id="pasteLogInput" spellcheck="false" placeholder="POST https://api.example.com/v1/orders?token=secret123&#10;Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...&#10;TypeError: Cannot read properties of undefined"></textarea>
             </label>
+            <label>
+              <span data-i18n="customRedactLabel">Custom Domains / Tenant IDs to Mask (optional, comma-separated)</span>
+              <input id="customRedactInput" type="text" spellcheck="false" placeholder="staging.acme.dev, tenant_42" />
+            </label>
             <div class="paste-btn-row">
               <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">cURL Demo</button>
               <button type="button" class="btn accent-outline" id="pasteFetchSampleBtn" data-i18n="pasteFetchSampleBtn">fetch() Demo</button>
@@ -538,8 +542,10 @@
               </div>
               <div class="out-actions">
                 <button type="button" class="btn copy-btn" id="copySampleBtn" data-i18n="copyBtn">2. Copy Output</button>
+                <button type="button" class="btn" id="copyCurlBtn" data-i18n="copyCurlBtn">Safe cURL</button>
                 <button type="button" class="btn" id="downloadSampleBtn" data-i18n="downloadBtn">Download</button>
                 <button type="button" class="btn accent-outline hidden" id="downloadCleanHarBtn" data-i18n="downloadHarBtn">Clean .har</button>
+                <button type="button" class="btn" id="openGhIssueBtn" data-i18n="openGhIssueBtn">GitHub Issue</button>
               </div>
             </div>
             <div id="simStatsPill" class="sim-stats-pill" aria-live="polite" style="font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-border);border-radius:8px;padding:6px 10px;font-weight:600;"></div>
@@ -842,6 +848,7 @@
         harDropTitle: "Drop Chrome DevTools .har / .log file (or click)",
         harDropHint: "Scrubs Cookie, Authorization, JWT, API keys & emails 100% in browser",
         pasteLabel: "Or paste raw console error, cURL, fetch/XHR log, or HAR JSON",
+        customRedactLabel: "Custom Domains / Tenant IDs to Mask (optional, comma-separated)",
         pasteSampleBtn: "cURL Demo",
         pasteFetchSampleBtn: "fetch() Demo",
         pasteHarSampleBtn: ".har Demo",
@@ -850,8 +857,10 @@
         tabPw: "Playwright (.spec.ts)",
         tabPrompt: "AI Fix Prompt",
         copyBtn: "2. Copy Output",
+        copyCurlBtn: "Safe cURL",
         downloadBtn: "Download",
         downloadHarBtn: "Clean .har",
+        openGhIssueBtn: "GitHub Issue",
         copiedBtn: "Copied ✓",
         simNextPrompt: "Like the output? Capture bugs on your own tabs with zero cloud upload.",
         simInstallCta: "3. Install Free in Chrome (v0.3.6)",
@@ -983,6 +992,7 @@
         harDropTitle: "Chrome DevTools .har / .log 파일 드롭 (또는 클릭)",
         harDropHint: "Cookie·Authorization·JWT·API키·이메일을 브라우저 안에서 100% 마스킹",
         pasteLabel: "또는 실제 콘솔 에러, cURL, fetch/XHR 로그, HAR JSON 붙여넣기",
+        customRedactLabel: "사내 도메인·테넌트 ID 추가 마스킹 (선택 · 쉼표 구분)",
         pasteSampleBtn: "cURL 샘플",
         pasteFetchSampleBtn: "fetch() 샘플",
         pasteHarSampleBtn: ".har 샘플",
@@ -991,8 +1001,10 @@
         tabPw: "Playwright (.spec.ts)",
         tabPrompt: "AI 수정 프롬프트",
         copyBtn: "2. 결과 복사",
+        copyCurlBtn: "세정 cURL",
         downloadBtn: "다운로드",
         downloadHarBtn: "세정 .har 저장",
+        openGhIssueBtn: "GitHub 이슈",
         copiedBtn: "복사됨 ✓",
         simNextPrompt: "출력이 마음에 드시나요? 외부 전송 없이 내 탭에서 바로 캡처해 보세요.",
         simInstallCta: "3. Chrome에 무료 설치 (v0.3.6)",
@@ -1194,6 +1206,19 @@
       }
     }, null, 2);
 
+    function getCustomRedactTerms() {
+      const raw = document.getElementById("customRedactInput")?.value || "";
+      return raw
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 2)
+        .slice(0, 12);
+    }
+
+    function escapeRegExpStr(s) {
+      return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
     function redactWithCount(text) {
       let out = String(text || "");
       let count = 0;
@@ -1202,6 +1227,14 @@
         if (m) {
           count += m.length;
           out = out.replace(p.regex, p.replacement);
+        }
+      }
+      for (const term of getCustomRedactTerms()) {
+        const re = new RegExp(escapeRegExpStr(term), "gi");
+        const m = out.match(re);
+        if (m) {
+          count += m.length;
+          out = out.replace(re, "[REDACTED_CUSTOM]");
         }
       }
       return { text: out, count };
@@ -1750,6 +1783,8 @@
         if (bd.apiKeys > 0) badges.push(lang === "ko" ? `🔑 API 키 ×${bd.apiKeys}` : `🔑 API Key ×${bd.apiKeys}`);
         if (bd.emails > 0) badges.push(lang === "ko" ? `📧 이메일 ×${bd.emails}` : `📧 Email ×${bd.emails}`);
         if (bd.querySecrets > 0) badges.push(lang === "ko" ? `🔗 쿼리 토큰 ×${bd.querySecrets}` : `🔗 Query Secret ×${bd.querySecrets}`);
+        const customHits = (combinedOut.match(/\[REDACTED_CUSTOM\]/g) || []).length;
+        if (customHits > 0) badges.push(lang === "ko" ? `🏷️ 사내/커스텀 ×${customHits}` : `🏷️ Custom ×${customHits}`);
         if (!badges.length && redacted > 0) badges.push(lang === "ko" ? `🛡️ 민감정보 ×${redacted}` : `🛡️ Secrets ×${redacted}`);
         if (!badges.length) badges.push(lang === "ko" ? "✅ 시크릿 미검출 · 클린 로그" : "✅ Clean Log · 0 Leaks");
 
@@ -1953,6 +1988,7 @@
       btn.addEventListener("click", () => setMode(btn.dataset.mode));
     });
     document.getElementById("pasteLogInput").addEventListener("input", () => renderSim());
+    document.getElementById("customRedactInput")?.addEventListener("input", () => renderSim());
     document.getElementById("pasteSampleBtn").addEventListener("click", () => {
       document.getElementById("pasteLogInput").value = SAMPLE_RAW_LOG;
       setMode("paste");
@@ -2010,6 +2046,34 @@
       if (!lastSanitizedHarJson) return;
       triggerLocalDownload("reprosnap-sanitized.har", lastSanitizedHarJson, "application/json;charset=utf-8");
       showLandingToast(lang === "ko" ? "민감정보가 제거된 reprosnap-sanitized.har 저장 완료 ✓" : "Downloaded secret-free reprosnap-sanitized.har ✓");
+    });
+
+    function buildSafeCurlCommand(out) {
+      const md = String(out.md || "");
+      const urlMatch = md.match(/https?:\/\/[^\s`'")]+/);
+      const safeUrl = urlMatch ? urlMatch[0] : "https://api.example.com/v1/checkout";
+      const method = out.detectedMethod || "POST";
+      return `curl -i -X ${method} '${safeUrl}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Repro-Source: reprosnap-zero-leak'`;
+    }
+
+    document.getElementById("copyCurlBtn")?.addEventListener("click", async () => {
+      const out = buildOutputs();
+      const cmd = buildSafeCurlCommand(out);
+      try {
+        await navigator.clipboard.writeText(cmd);
+        showLandingToast(lang === "ko" ? "시크릿이 제거된 안전 cURL 복사 완료 ✓" : "Copied zero-leak cURL replay command ✓");
+      } catch {
+        showLandingToast(lang === "ko" ? "클립보드 접근 제한 · 아래 코드에서 복사하세요" : "Clipboard unavailable — copy from output box");
+      }
+    });
+
+    document.getElementById("openGhIssueBtn")?.addEventListener("click", () => {
+      const out = buildOutputs();
+      const title = encodeURIComponent(`[ReproSnap] ${out.detectedMethod || "POST"} ${out.detectedStatus || 500} Zero-Leak Bug Repro`);
+      const body = encodeURIComponent(String(out.md || "").slice(0, 3500));
+      const url = `https://github.com/jungkyuYang/reprosnap/issues/new?title=${title}&body=${body}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+      showLandingToast(lang === "ko" ? "민감정보가 제거된 GitHub 이슈 초안을 열었습니다 ✓" : "Opened zero-leak GitHub Issue draft ✓");
     });
 
     async function handleLocalLogFile(file) {
