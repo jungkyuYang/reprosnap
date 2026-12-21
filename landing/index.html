@@ -568,7 +568,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">61/61 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">64/64 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -947,8 +947,16 @@
   </div>
 
   <script type="module">
-    import { buildPlaywrightCiWorkflow } from "./core/sanitizer.js";
-    import { buildCypressRequestSnippet, buildPostmanCollectionJson } from "./core/log-converter.js";
+    import {
+      DOMAIN_REDACTION_PRESETS as DOMAIN_PRESET_PATTERNS,
+      REDACTION_PATTERNS as REDACT_PATTERNS,
+      buildPlaywrightCiWorkflow
+    } from "./core/sanitizer.js";
+    import {
+      buildCypressRequestSnippet,
+      buildPostmanCollectionJson,
+      computeRedactionBreakdown
+    } from "./core/log-converter.js";
 
     const I18N = {
       en: {
@@ -967,7 +975,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "61/61 PASS",
+        m3Val: "64/64 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -1128,7 +1136,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "61/61 통과",
+        m3Val: "64/64 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1275,17 +1283,6 @@
       }
     };
 
-    const REDACT_PATTERNS = [
-      { regex: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, replacement: "Bearer [REDACTED]" },
-      { regex: /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, replacement: "Basic [REDACTED]" },
-      { regex: /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi, replacement: "$1[REDACTED_CREDS]@" },
-      { regex: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, replacement: "[REDACTED_JWT]" },
-      { regex: /\b(?:sk-(?:proj-|svcacct-|ant-api\d+-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|pk|rk)_(?:live|test|proj)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, replacement: "[REDACTED_API_KEY]" },
-      { regex: /([?&#](?:token|id_token|access_token|refresh_token|api_?key|secret|password|passwd|auth|code|session|session_id|sid|key|client_secret|jwt|csrf|sig|x-amz-signature|x-amz-security-token|x-amz-credential)=)[^&#\s]+/gi, replacement: "$1[REDACTED]" },
-      { regex: /("(?:password|passwd|secret|token|access_token|accessToken|refresh_token|refreshToken|id_token|idToken|client_secret|clientSecret|session_id|sessionId|private_key|privateKey|apiKey|api_key|authorization|cookie|csrf|creditCard|cvv|ssn|otp)"\s*:\s*")[^"]+(")/gi, replacement: "$1[REDACTED]$2" },
-      { regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: "[REDACTED_EMAIL]" }
-    ];
-
     const SENSITIVE_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-csrf-token|x-xsrf-token|x-session-token|x-amz-security-token)$/i;
 
     const SAMPLE_RAW_LOG = [
@@ -1389,22 +1386,6 @@
       return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     }
 
-    const DOMAIN_PRESET_PATTERNS = {
-      kr_pii: [
-        { regex: /\b\d{6}-[1-4]\d{6}\b/g, replacement: "[REDACTED_KR_RRN]" },
-        { regex: /\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, replacement: "[REDACTED_KR_PHONE]" }
-      ],
-      fintech: [
-        { regex: /\b(?:\d{4}[-\s]?){3}\d{4}\b/g, replacement: "[REDACTED_CARD]" },
-        { regex: /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g, replacement: "[REDACTED_IBAN]" }
-      ],
-      saas_webhook: [
-        { regex: /\bwhsec_[A-Za-z0-9]{16,}\b/g, replacement: "[REDACTED_WEBHOOK_SECRET]" },
-        { regex: /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+/gi, replacement: "[REDACTED_SLACK_WEBHOOK]" },
-        { regex: /https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/gi, replacement: "[REDACTED_DISCORD_WEBHOOK]" }
-      ]
-    };
-
     function getActiveRedactPresets() {
       return [...document.querySelectorAll('input[data-redact-preset]:checked')].map((el) => el.dataset.redactPreset);
     }
@@ -1487,19 +1468,6 @@
       } catch {
         return null;
       }
-    }
-
-    function computeRedactionBreakdown(text, extra = {}) {
-      const src = String(text || "");
-      const count = (re) => (src.match(re) || []).length;
-      return {
-        authHeaders: Math.max(0, Number(extra.authHeaders) || 0) + count(/\b(?:Bearer|Basic)\s+\[REDACTED\]/gi),
-        cookies: Math.max(0, Number(extra.cookies) || 0),
-        querySecrets: Math.max(0, Number(extra.querySecrets) || 0) + count(/=\[REDACTED\]/g),
-        jwt: count(/\[REDACTED_JWT\]/g),
-        apiKeys: count(/\[REDACTED_API_KEY\]/g) + count(/\[ENV_SECRET\]/g),
-        emails: count(/\[REDACTED_EMAIL\]/g)
-      };
     }
 
     function sanitizeHarObject(harObj) {

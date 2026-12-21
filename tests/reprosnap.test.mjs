@@ -273,8 +273,15 @@ test("landing buildOutputs returns detectedUrl, detectedHeaders, and detectedBod
 test("landing page imports canonical core ES modules instead of duplicating export serializers", () => {
   const html = fs.readFileSync(path.join(process.cwd(), "landing", "index.html"), "utf8");
   assert.match(html, /<script\s+type="module">/);
-  assert.match(html, /import\s*\{\s*buildPlaywrightCiWorkflow\s*\}\s*from\s*"\.\/core\/sanitizer\.js"/);
-  assert.match(html, /import\s*\{\s*buildCypressRequestSnippet,\s*buildPostmanCollectionJson\s*\}\s*from\s*"\.\/core\/log-converter\.js"/);
+  assert.match(html, /REDACTION_PATTERNS[\s\S]*from\s*"\.\/core\/sanitizer\.js"/);
+  assert.match(html, /DOMAIN_REDACTION_PRESETS[\s\S]*from\s*"\.\/core\/sanitizer\.js"/);
+  assert.match(html, /buildPlaywrightCiWorkflow[\s\S]*from\s*"\.\/core\/sanitizer\.js"/);
+  assert.match(html, /buildCypressRequestSnippet[\s\S]*from\s*"\.\/core\/log-converter\.js"/);
+  assert.match(html, /buildPostmanCollectionJson[\s\S]*from\s*"\.\/core\/log-converter\.js"/);
+  assert.match(html, /computeRedactionBreakdown[\s\S]*from\s*"\.\/core\/log-converter\.js"/);
+  assert.ok(!html.includes("const REDACT_PATTERNS = ["), "landing must not duplicate REDACTION_PATTERNS");
+  assert.ok(!html.includes("const DOMAIN_PRESET_PATTERNS = {"), "landing must not duplicate DOMAIN_REDACTION_PRESETS");
+  assert.ok(!html.includes("function computeRedactionBreakdown("), "landing must not duplicate computeRedactionBreakdown");
   assert.equal(
     fs.readFileSync(path.join(process.cwd(), "src", "core", "log-converter.js"), "utf8"),
     fs.readFileSync(path.join(process.cwd(), "docs", "core", "log-converter.js"), "utf8")

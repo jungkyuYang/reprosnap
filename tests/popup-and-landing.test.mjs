@@ -87,15 +87,17 @@ test("simulator conversion CTA bar, Retroactive Rewind FAQ, and README simulator
 });
 
 test("landing page ships zero-install Paste-Your-Own-Log utility with full 8-pattern local redaction", () => {
+  const coreSanitizer = fs.readFileSync(path.join(root, "landing/core/sanitizer.js"), "utf8");
   assert.match(landingHtml, /id="modeDemoBtn"/);
   assert.match(landingHtml, /id="modePasteBtn"/);
   assert.match(landingHtml, /id="pasteLogInput"/);
   assert.match(landingHtml, /id="pasteSampleBtn"/);
   assert.match(landingHtml, /function parsePastedLog\(/);
-  assert.match(landingHtml, /\[REDACTED_CREDS\]/);
-  assert.match(landingHtml, /\[REDACTED_API_KEY\]/);
-  assert.match(landingHtml, /\[REDACTED_JWT\]/);
-  assert.match(landingHtml, /\[REDACTED_EMAIL\]/);
+  assert.match(landingHtml, /REDACTION_PATTERNS[\s\S]*from "\.\/core\/sanitizer\.js"/);
+  assert.match(coreSanitizer, /\[REDACTED_CREDS\]/);
+  assert.match(coreSanitizer, /\[REDACTED_API_KEY\]/);
+  assert.match(coreSanitizer, /\[REDACTED_JWT\]/);
+  assert.match(coreSanitizer, /\[REDACTED_EMAIL\]/);
   assert.match(landingHtml, /modePaste:/);
   assert.match(landingHtml, /pasteSampleBtn:/);
 });
