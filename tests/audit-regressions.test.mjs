@@ -448,3 +448,15 @@ test("landing page exposes GitHub Releases RSS owned-audience feed, Copy as fetc
   assert.ok(html.includes('["utm_source", "utm_medium", "utm_campaign", "ref"]'));
   assert.ok(html.includes('a[href^="https://chromewebstore.google.com/detail/reprosnap/"]'));
 });
+
+test("landing page wires shared headless Tabs (roving tabindex + arrow keys) and DropdownMenu (outside-click + Escape + arrow keys)", () => {
+  const html = fs.readFileSync(path.join(rootDir, "landing/index.html"), "utf8");
+  assert.match(html, /function\s+bindRovingTabs\(/);
+  assert.match(html, /function\s+bindDropdownMenu\(/);
+  assert.ok(html.includes('document.querySelectorAll(\'[role="tablist"]\').forEach((tl) => bindRovingTabs(tl))'));
+  assert.ok(html.includes('bindDropdownMenu(document.getElementById("exportMoreMenu"))'));
+  assert.ok(html.includes('event.key === "ArrowRight"'));
+  assert.ok(html.includes('event.key === "ArrowDown"'));
+  assert.ok(html.includes('event.key === "Escape"'));
+  assert.ok(html.includes('aria-haspopup", "menu"'));
+});

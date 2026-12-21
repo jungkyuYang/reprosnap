@@ -2525,14 +2525,119 @@
     const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
     applyTheme(savedTheme || (prefersLight ? "light" : "dark"));
 
-    // Toss-style Deep-Dive Tabs & Overflow Export Menu auto-close
+    // Shared Headless Primitives: WAI-ARIA Roving Tabs & DropdownMenu (Radix / APG parity)
     (() => {
+      function bindRovingTabs(container, selector = '[role="tab"]') {
+        if (!container || container.dataset.rsTabsBound === "1") return;
+        container.dataset.rsTabsBound = "1";
+        container.dataset.slot = "tabs-list";
+        const getTabs = () => [...container.querySelectorAll(selector)].filter((el) => !el.hidden && !el.disabled);
+        const sync = () => {
+          const tabs = getTabs();
+          if (!tabs.length) return;
+          const active = tabs.find((t) => t.getAttribute("aria-selected") === "true" || t.classList.contains("active")) || tabs[0];
+          for (const tab of tabs) {
+            tab.dataset.slot = "tabs-trigger";
+            tab.tabIndex = tab === active ? 0 : -1;
+          }
+        };
+        sync();
+        container.addEventListener("click", () => queueMicrotask(sync));
+        container.addEventListener("keydown", (event) => {
+          const tabs = getTabs();
+          if (tabs.length < 2) return;
+          const idx = tabs.indexOf(document.activeElement);
+          if (idx < 0) return;
+          let nextIdx = -1;
+          if (event.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+          else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (event.key === "Home") nextIdx = 0;
+          else if (event.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx < 0) return;
+          event.preventDefault();
+          const next = tabs[nextIdx];
+          for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;
+          next.focus();
+          next.click();
+        });
+      }
+
+      function bindDropdownMenu(details) {
+        if (!details || details.dataset.rsMenuBound === "1") return;
+        const summary = details.querySelector(":scope > summary");
+        const panel = details.querySelector(":scope > [role='menu'], :scope > :not(summary)");
+        if (!summary || !panel) return;
+        details.dataset.rsMenuBound = "1";
+        details.dataset.slot = "menu";
+        summary.dataset.slot = "menu-trigger";
+        summary.setAttribute("aria-haspopup", "menu");
+        summary.setAttribute("aria-expanded", String(details.open));
+        panel.dataset.slot = "menu-content";
+        panel.setAttribute("role", "menu");
+        const getItems = () => [...panel.querySelectorAll("button, a[href]")].filter((el) => !el.hidden && !el.disabled);
+        for (const item of panel.querySelectorAll("button, a[href]")) {
+          item.setAttribute("role", "menuitem");
+          item.dataset.slot = "menu-item";
+        }
+        const closeMenu = (restoreFocus) => {
+          if (!details.open) return;
+          details.removeAttribute("open");
+          summary.setAttribute("aria-expanded", "false");
+          details.dataset.state = "closed";
+          if (restoreFocus && summary.isConnected) summary.focus({ preventScroll: true });
+        };
+        details.addEventListener("toggle", () => {
+          summary.setAttribute("aria-expanded", String(details.open));
+          details.dataset.state = details.open ? "open" : "closed";
+          if (details.open) getItems()[0]?.focus({ preventScroll: true });
+        });
+        details.addEventListener("click", (e) => {
+          if (e.target && e.target.closest("button, a[href]")) closeMenu(true);
+        });
+        details.addEventListener("keydown", (event) => {
+          if (!details.open) {
+            if (event.key === "ArrowDown" && event.target === summary) {
+              event.preventDefault();
+              details.open = true;
+            }
+            return;
+          }
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            closeMenu(true);
+            return;
+          }
+          const items = getItems();
+          if (!items.length) return;
+          const idx = items.indexOf(document.activeElement);
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            items[(idx + 1 + items.length) % items.length].focus();
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            items[(idx - 1 + items.length) % items.length].focus();
+          } else if (event.key === "Home") {
+            event.preventDefault();
+            items[0].focus();
+          } else if (event.key === "End") {
+            event.preventDefault();
+            items[items.length - 1].focus();
+          }
+        });
+        document.addEventListener("pointerdown", (e) => {
+          if (details.open && !details.contains(e.target)) closeMenu(false);
+        });
+      }
+
       const deepTabBtns = [...document.querySelectorAll("[data-deep-tab]")];
       const deepPanels = [...document.querySelectorAll("[data-deep-panel]")];
       const activateDeepTab = (id) => {
         if (!deepPanels.some((p) => p.dataset.deepPanel === id)) return;
         for (const btn of deepTabBtns) {
-          btn.setAttribute("aria-selected", String(btn.dataset.deepTab === id));
+          const isActive = btn.dataset.deepTab === id;
+          btn.setAttribute("aria-selected", String(isActive));
+          btn.tabIndex = isActive ? 0 : -1;
         }
         for (const panel of deepPanels) {
           panel.hidden = panel.dataset.deepPanel !== id;
@@ -2550,15 +2655,8 @@
       const initHash = (window.location.hash || "").slice(1);
       if (["compare", "b2b-kit", "pricing"].includes(initHash)) activateDeepTab(initHash);
 
-      const moreMenu = document.getElementById("exportMoreMenu");
-      if (moreMenu) {
-        moreMenu.addEventListener("click", (e) => {
-          if (e.target && e.target.closest("button")) moreMenu.removeAttribute("open");
-        });
-        document.addEventListener("click", (e) => {
-          if (moreMenu.open && !moreMenu.contains(e.target)) moreMenu.removeAttribute("open");
-        });
-      }
+      document.querySelectorAll('[role="tablist"]').forEach((tl) => bindRovingTabs(tl));
+      bindDropdownMenu(document.getElementById("exportMoreMenu"));
     })();
 
     // Privacy-safe UTM forwarding to Chrome Web Store install CTAs (0 analytics calls)
