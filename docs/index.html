@@ -261,8 +261,8 @@
       border-color:var(--accent); background:var(--card-alt); color:var(--text);
     }
     .har-dropzone strong { display:block; color:var(--accent2); font-size:13px; margin-bottom:2px; }
-    .paste-btn-row { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
-    .paste-btn-row .btn { min-width:0; padding:10px 8px; font-size:13px; }
+    .paste-btn-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(112px, 1fr)); gap:8px; }
+    .paste-btn-row .btn { min-width:0; padding:10px 6px; font-size:12.5px; }
     .out-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     @media (max-width:480px) { .paste-btn-row { grid-template-columns:1fr; } }
     .roi-panel {
@@ -521,8 +521,9 @@
               <textarea id="pasteLogInput" spellcheck="false" placeholder="POST https://api.example.com/v1/orders?token=secret123&#10;Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...&#10;TypeError: Cannot read properties of undefined"></textarea>
             </label>
             <div class="paste-btn-row">
-              <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">Load cURL Sample</button>
-              <button type="button" class="btn accent-outline" id="pasteHarSampleBtn" data-i18n="pasteHarSampleBtn">Load .har Sample</button>
+              <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">cURL Sample</button>
+              <button type="button" class="btn accent-outline" id="pasteFetchSampleBtn" data-i18n="pasteFetchSampleBtn">fetch() Sample</button>
+              <button type="button" class="btn accent-outline" id="pasteHarSampleBtn" data-i18n="pasteHarSampleBtn">.har Sample</button>
             </div>
             <button type="button" class="btn" id="pasteClearBtn" data-i18n="pasteClearBtn">Clear Input</button>
             <div class="sim-log" id="pasteStatus" role="status" aria-live="polite"></div>
@@ -841,8 +842,9 @@
         harDropTitle: "Drop Chrome DevTools .har / .log file (or click)",
         harDropHint: "Scrubs Cookie, Authorization, JWT, API keys & emails 100% in browser",
         pasteLabel: "Or paste raw console error, cURL, fetch/XHR log, or HAR JSON",
-        pasteSampleBtn: "Load cURL Sample",
-        pasteHarSampleBtn: "Load .har Sample",
+        pasteSampleBtn: "cURL Sample",
+        pasteFetchSampleBtn: "fetch() Sample",
+        pasteHarSampleBtn: ".har Sample",
         pasteClearBtn: "Clear Input",
         tabMd: "AI Bug Report (.md)",
         tabPw: "Playwright (.spec.ts)",
@@ -981,8 +983,9 @@
         harDropTitle: "Chrome DevTools .har / .log 파일 드롭 (또는 클릭)",
         harDropHint: "Cookie·Authorization·JWT·API키·이메일을 브라우저 안에서 100% 마스킹",
         pasteLabel: "또는 실제 콘솔 에러, cURL, fetch/XHR 로그, HAR JSON 붙여넣기",
-        pasteSampleBtn: "cURL 유출 샘플",
-        pasteHarSampleBtn: ".har 네트워크 샘플",
+        pasteSampleBtn: "cURL 샘플",
+        pasteFetchSampleBtn: "fetch() 샘플",
+        pasteHarSampleBtn: ".har 샘플",
         pasteClearBtn: "입력 비우기",
         tabMd: "AI 버그 리포트 (.md)",
         tabPw: "Playwright (.spec.ts)",
@@ -1112,6 +1115,20 @@
       ``,
       `HTTP/1.1 502 Bad Gateway (318ms)`,
       `TypeError: Cannot read properties of null (reading 'invoiceUrl') at CheckoutSubmit.tsx:84`
+    ].join("\n");
+
+    const SAMPLE_FETCH_LOG = [
+      `fetch("https://api.staging.acme.dev/v2/graphql?api_key=sk-proj-99887766554433221100aabbccdd", {`,
+      `  "method": "POST",`,
+      `  "headers": {`,
+      `    "content-type": "application/json",`,
+      `    "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzQ5In0.s3cr3tS1gn4tur3XYZ",`,
+      `    "cookie": "session_id=sid_998877665544"`,
+      `  },`,
+      `  "body": "{\\"operationName\\":\\"SubmitOrder\\",\\"variables\\":{\\"email\\":\\"sre.lead@acme.dev\\",\\"coupon\\":\\"SAVE20\\"}}"`,
+      `});`,
+      ``,
+      `{"data":null,"errors":[{"message":"INVOICE_SERVICE_UNAVAILABLE","extensions":{"code":"DOWNSTREAM_502"}}]}`
     ].join("\n");
 
     const SAMPLE_HAR_LOG = JSON.stringify({
@@ -1943,6 +1960,15 @@
         lang === "ko"
           ? "실전 cURL 토큰 유출 샘플 로드 완료 · 로컬에서 즉시 마스킹됨"
           : "Realistic cURL leak sample loaded · secrets redacted locally"
+      );
+    });
+    document.getElementById("pasteFetchSampleBtn")?.addEventListener("click", () => {
+      document.getElementById("pasteLogInput").value = SAMPLE_FETCH_LOG;
+      setMode("paste");
+      showLandingToast(
+        lang === "ko"
+          ? "DevTools Copy as fetch 샘플 로드 · GraphQL 에러·토큰 로컬 마스킹 완료"
+          : "DevTools Copy as fetch sample loaded · GraphQL error & secrets scrubbed locally"
       );
     });
     document.getElementById("pasteHarSampleBtn")?.addEventListener("click", () => {
