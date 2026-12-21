@@ -568,7 +568,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">57/57 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">59/59 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -614,6 +614,12 @@
               <span data-i18n="customRedactLabel">Custom Domains / Tenant IDs to Mask (optional, comma-separated)</span>
               <input id="customRedactInput" type="text" spellcheck="false" placeholder="staging.acme.dev, tenant_42" />
             </label>
+            <fieldset id="redactPresetsGroup" style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+              <legend style="font-size:11.5px;color:var(--muted);padding:0 4px" data-i18n="presetRedactLegend">Domain Redaction Presets (100% local)</legend>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" data-redact-preset="kr_pii" /> <span data-i18n="presetKrPii">KR PII (RRN · Mobile)</span></label>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" data-redact-preset="fintech" /> <span data-i18n="presetFintech">Fintech (Card · IBAN)</span></label>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" data-redact-preset="saas_webhook" /> <span data-i18n="presetSaas">SaaS Webhooks</span></label>
+            </fieldset>
             <div class="paste-btn-row">
               <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">cURL Demo</button>
               <button type="button" class="btn accent-outline" id="pasteFetchSampleBtn" data-i18n="pasteFetchSampleBtn">fetch() Demo</button>
@@ -637,6 +643,7 @@
                   <div class="export-more-panel" role="menu">
                     <button type="button" class="btn" id="copyCurlBtn" data-i18n="copyCurlBtn">Safe cURL</button>
                     <button type="button" class="btn" id="copySlackBtn" data-i18n="copySlackBtn">Slack Card</button>
+                    <button type="button" class="btn" id="copyCiBtn" data-i18n="copyCiBtn">CI Workflow (.yml)</button>
                     <button type="button" class="btn" id="downloadSampleBtn" data-i18n="downloadBtn">Download</button>
                     <button type="button" class="btn accent-outline hidden" id="downloadCleanHarBtn" data-i18n="downloadHarBtn">Clean .har</button>
                     <button type="button" class="btn" id="openGhIssueBtn" data-i18n="openGhIssueBtn">GitHub Issue</button>
@@ -954,7 +961,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "57/57 PASS",
+        m3Val: "59/59 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -987,6 +994,11 @@
         ddPricing: "ROI & Pricing",
         copyCurlBtn: "Safe cURL",
         copySlackBtn: "Slack Card",
+        copyCiBtn: "CI Workflow (.yml)",
+        presetRedactLegend: "Domain Redaction Presets (100% local)",
+        presetKrPii: "KR PII (RRN · Mobile)",
+        presetFintech: "Fintech (Card · IBAN)",
+        presetSaas: "SaaS Webhooks",
         codeFrameLocal: "0 B uploaded · local",
         downloadBtn: "Download",
         downloadHarBtn: "Clean .har",
@@ -1107,7 +1119,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "57/57 통과",
+        m3Val: "59/59 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1140,6 +1152,11 @@
         ddPricing: "요금 · ROI 계산기",
         copyCurlBtn: "세정 cURL",
         copySlackBtn: "Slack 카드",
+        copyCiBtn: "CI 워크플로 (.yml)",
+        presetRedactLegend: "도메인 민감정보 프리셋 (100% 로컬)",
+        presetKrPii: "한국 PII (주민·휴대폰)",
+        presetFintech: "핀테크 (카드·IBAN)",
+        presetSaas: "SaaS 웹훅",
         codeFrameLocal: "외부 전송 0 B · 로컬 처리",
         downloadBtn: "다운로드",
         downloadHarBtn: "세정 .har 저장",
@@ -1360,10 +1377,34 @@
       return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     }
 
+    const DOMAIN_PRESET_PATTERNS = {
+      kr_pii: [
+        { regex: /\b\d{6}-[1-4]\d{6}\b/g, replacement: "[REDACTED_KR_RRN]" },
+        { regex: /\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, replacement: "[REDACTED_KR_PHONE]" }
+      ],
+      fintech: [
+        { regex: /\b(?:\d{4}[-\s]?){3}\d{4}\b/g, replacement: "[REDACTED_CARD]" },
+        { regex: /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g, replacement: "[REDACTED_IBAN]" }
+      ],
+      saas_webhook: [
+        { regex: /\bwhsec_[A-Za-z0-9]{16,}\b/g, replacement: "[REDACTED_WEBHOOK_SECRET]" },
+        { regex: /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+/gi, replacement: "[REDACTED_SLACK_WEBHOOK]" },
+        { regex: /https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/gi, replacement: "[REDACTED_DISCORD_WEBHOOK]" }
+      ]
+    };
+
+    function getActiveRedactPresets() {
+      return [...document.querySelectorAll('input[data-redact-preset]:checked')].map((el) => el.dataset.redactPreset);
+    }
+
     function redactWithCount(text) {
       let out = String(text || "");
       let count = 0;
-      for (const p of REDACT_PATTERNS) {
+      const activePatterns = [...REDACT_PATTERNS];
+      for (const key of getActiveRedactPresets()) {
+        if (DOMAIN_PRESET_PATTERNS[key]) activePatterns.push(...DOMAIN_PRESET_PATTERNS[key]);
+      }
+      for (const p of activePatterns) {
         const m = out.match(p.regex);
         if (m) {
           count += m.length;
@@ -2167,6 +2208,7 @@
     });
     document.getElementById("pasteLogInput").addEventListener("input", () => renderSim());
     document.getElementById("customRedactInput")?.addEventListener("input", () => renderSim());
+    document.querySelectorAll('input[data-redact-preset]').forEach((cb) => cb.addEventListener("change", () => renderSim()));
     document.getElementById("pasteSampleBtn").addEventListener("click", () => {
       document.getElementById("pasteLogInput").value = SAMPLE_RAW_LOG;
       setMode("paste");
@@ -2305,6 +2347,32 @@
       try {
         await navigator.clipboard.writeText(summary);
         showLandingToast(lang === "ko" ? "Slack/Discord 장애 요약 카드 복사 완료 ✓" : "Copied Slack/Discord incident card ✓");
+      } catch {
+        showLandingToast(lang === "ko" ? "클립보드 접근 제한" : "Clipboard unavailable");
+      }
+    });
+
+    document.getElementById("copyCiBtn")?.addEventListener("click", async () => {
+      const yaml = [
+        "name: ReproSnap Regression Check",
+        "on:",
+        "  push:",
+        "  pull_request:",
+        "jobs:",
+        "  repro:",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+        "      - uses: actions/checkout@v4",
+        "      - uses: actions/setup-node@v4",
+        "        with:",
+        "          node-version: 22",
+        "      - run: npm ci",
+        "      - run: npx playwright install --with-deps chromium",
+        "      - run: npx playwright test tests/repro.spec.ts"
+      ].join("\n") + "\n";
+      try {
+        await navigator.clipboard.writeText(yaml);
+        showLandingToast(lang === "ko" ? "GitHub Actions Playwright CI 워크플로(.yml) 복사 완료 ✓" : "Copied GitHub Actions Playwright CI workflow (.yml) ✓");
       } catch {
         showLandingToast(lang === "ko" ? "클립보드 접근 제한" : "Clipboard unavailable");
       }

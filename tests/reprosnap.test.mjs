@@ -146,3 +146,47 @@ test("reprosnap-bridge /ingest writes sanitized bug-context.md, repro.spec.ts, a
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("opt-in domain redaction presets (kr_pii, fintech, saas_webhook) and Playwright CI workflow builder work cleanly", async () => {
+  const { DOMAIN_REDACTION_PRESETS, buildPlaywrightCiWorkflow } = await import("../src/core/sanitizer.js");
+  assert.ok(DOMAIN_REDACTION_PRESETS.kr_pii.length >= 2);
+  assert.ok(DOMAIN_REDACTION_PRESETS.fintech.length >= 2);
+  assert.ok(DOMAIN_REDACTION_PRESETS.saas_webhook.length >= 3);
+
+  const sample = [
+    "rrn=900101-1234567 phone=010-9876-5432",
+    "card=4111-1111-1111-1234 iban=DE89370400440532013000",
+    "whsec_1234567890abcdef123456 https://hooks.slack.com/services/T000/B000/XXXX https://discord.com/api/webhooks/123456/abcdef_123"
+  ].join(" ");
+
+  // Backwards-compatible default sanitizeText leaves opt-in domain tokens untouched
+  const defaultOut = sanitizeText(sample);
+  assert.ok(defaultOut.includes("010-9876-5432"));
+
+  const fullOut = sanitizeText(sample, { presets: ["kr_pii", "fintech", "saas_webhook"] });
+  assert.ok(!fullOut.includes("900101-1234567"));
+  assert.ok(!fullOut.includes("010-9876-5432"));
+  assert.ok(!fullOut.includes("4111-1111-1111-1234"));
+  assert.ok(!fullOut.includes("DE89370400440532013000"));
+  assert.ok(!fullOut.includes("whsec_1234567890abcdef123456"));
+  assert.ok(!fullOut.includes("hooks.slack.com/services/T000"));
+  assert.ok(!fullOut.includes("discord.com/api/webhooks/123456"));
+  assert.match(fullOut, /\[REDACTED_KR_RRN\]/);
+  assert.match(fullOut, /\[REDACTED_CARD\]/);
+  assert.match(fullOut, /\[REDACTED_WEBHOOK_SECRET\]/);
+
+  const ci = buildPlaywrightCiWorkflow("tests/checkout-repro.spec.ts");
+  assert.match(ci, /name: ReproSnap Regression Check/);
+  assert.match(ci, /npx playwright install --with-deps chromium/);
+  assert.match(ci, /npx playwright test tests\/checkout-repro\.spec\.ts/);
+});
+
+test("landing page wires domain redaction preset checkboxes and 1-click GitHub Actions CI copy button with KO/EN i18n", () => {
+  const html = fs.readFileSync(path.join(process.cwd(), "landing", "index.html"), "utf8");
+  assert.match(html, /data-redact-preset="kr_pii"/);
+  assert.match(html, /data-redact-preset="fintech"/);
+  assert.match(html, /data-redact-preset="saas_webhook"/);
+  assert.match(html, /id="copyCiBtn"/);
+  assert.match(html, /copyCiBtn:\s*"CI Workflow \(\.yml\)"/);
+  assert.match(html, /copyCiBtn:\s*"CI 워크플로 \(\.yml\)"/);
+});

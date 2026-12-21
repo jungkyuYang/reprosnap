@@ -16,11 +16,56 @@ const PATTERNS = [
 
 export const REDACTION_PATTERNS = Object.freeze(PATTERNS.map((p) => Object.freeze({ ...p })));
 
-export function sanitizeText(input) {
+export const DOMAIN_REDACTION_PRESETS = Object.freeze({
+  kr_pii: Object.freeze([
+    Object.freeze({ name: "kr_rrn", regex: /\b\d{6}-[1-4]\d{6}\b/g, replacement: "[REDACTED_KR_RRN]" }),
+    Object.freeze({ name: "kr_phone", regex: /\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, replacement: "[REDACTED_KR_PHONE]" })
+  ]),
+  fintech: Object.freeze([
+    Object.freeze({ name: "card_number", regex: /\b(?:\d{4}[-\s]?){3}\d{4}\b/g, replacement: "[REDACTED_CARD]" }),
+    Object.freeze({ name: "iban", regex: /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g, replacement: "[REDACTED_IBAN]" })
+  ]),
+  saas_webhook: Object.freeze([
+    Object.freeze({ name: "stripe_webhook", regex: /\bwhsec_[A-Za-z0-9]{16,}\b/g, replacement: "[REDACTED_WEBHOOK_SECRET]" }),
+    Object.freeze({ name: "slack_webhook", regex: /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+/gi, replacement: "[REDACTED_SLACK_WEBHOOK]" }),
+    Object.freeze({ name: "discord_webhook", regex: /https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/gi, replacement: "[REDACTED_DISCORD_WEBHOOK]" })
+  ])
+});
+
+export function buildPlaywrightCiWorkflow(specPath = "tests/repro.spec.ts") {
+  const safePath = String(specPath || "tests/repro.spec.ts").replace(/[\r\n`"']/g, "").trim() || "tests/repro.spec.ts";
+  return [
+    "name: ReproSnap Regression Check",
+    "on:",
+    "  push:",
+    "  pull_request:",
+    "jobs:",
+    "  repro:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: actions/checkout@v4",
+    "      - uses: actions/setup-node@v4",
+    "        with:",
+    "          node-version: 22",
+    "      - run: npm ci",
+    "      - run: npx playwright install --with-deps chromium",
+    `      - run: npx playwright test ${safePath}`
+  ].join("\n") + "\n";
+}
+
+export function sanitizeText(input, options = {}) {
   if (input == null) return "";
   let out = String(input);
   for (const p of PATTERNS) {
     out = out.replace(p.regex, p.replacement);
+  }
+  const presets = Array.isArray(options?.presets) ? options.presets : [];
+  for (const key of presets) {
+    const extra = DOMAIN_REDACTION_PRESETS[key];
+    if (!extra) continue;
+    for (const p of extra) {
+      out = out.replace(p.regex, p.replacement);
+    }
   }
   return out;
 }
