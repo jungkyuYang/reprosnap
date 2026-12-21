@@ -334,7 +334,43 @@
     .har-dropzone strong { display:block; color:var(--accent2); font-size:13px; margin-bottom:2px; }
     .paste-btn-row { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
     .paste-btn-row .btn { min-width:0; padding:10px 4px; font-size:12px; white-space:nowrap; }
-    .out-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .out-actions { display:flex; gap:8px; flex-wrap:nowrap; align-items:center; }
+    .export-more-menu { position:relative; }
+    .export-more-menu > summary { list-style:none; }
+    .export-more-menu > summary::-webkit-details-marker { display:none; }
+    .export-more-panel {
+      position:absolute; right:0; top:calc(100% + 6px); z-index:45;
+      min-width:196px; padding:6px; border-radius:11px;
+      background:var(--card); border:1px solid var(--border-strong);
+      box-shadow:0 14px 32px rgba(0,0,0,.38); display:grid; gap:4px;
+    }
+    .export-more-panel .btn { width:100%; justify-content:flex-start; min-height:38px; padding:7px 12px; font-size:13px; border-color:transparent; background:transparent; }
+    .export-more-panel .btn:hover { background:var(--card-alt); border-color:var(--border); }
+    .shield-details {
+      margin-bottom:10px; border:1px solid var(--border); border-radius:9px;
+      background:var(--card-alt); padding:7px 11px; font-size:12px;
+    }
+    .shield-details > summary {
+      list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px;
+      font-weight:700; color:var(--ok-text);
+    }
+    .shield-details > summary::-webkit-details-marker { display:none; }
+    .shield-details > summary::after { content:"▾"; color:var(--muted); font-size:12px; transition:transform .16s ease; }
+    .shield-details[open] > summary::after { transform:rotate(180deg); }
+    .shield-details[open] > .shield-details-body { margin-top:8px; display:grid; gap:8px; }
+    .deep-dive-tabs {
+      display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px;
+      max-width:680px; margin:0 auto 24px; padding:5px;
+      background:var(--card-alt); border:1px solid var(--border); border-radius:12px;
+    }
+    .deep-dive-btn {
+      min-height:42px; padding:8px 10px; border:0; border-radius:8px;
+      background:transparent; color:var(--muted); font-size:13.5px; font-weight:700;
+      cursor:pointer; transition:background .14s ease, color .14s ease;
+    }
+    .deep-dive-btn[aria-selected="true"] {
+      background:var(--accent); color:var(--primary-fg);
+    }
     @media (max-width:480px) { .paste-btn-row { grid-template-columns:1fr; } }
     .roi-panel {
       background:var(--card); border:1px solid var(--border-strong); border-radius:14px;
@@ -456,10 +492,10 @@
       header nav { flex-wrap:nowrap; padding-bottom:12px; gap:8px; }
       .nav-controls { flex-wrap:nowrap; gap:6px; }
       .nav-controls .pill { display:none; }
-      .jump-nav { margin-bottom:14px; padding:8px 14px; }
-      .hero { margin-bottom:18px; padding:8px 8px 4px; }
+      .jump-nav { display:none; }
+      .hero { margin-bottom:16px; padding:6px 6px 4px; }
       .hero p { font-size:15px; margin-bottom:16px; }
-      .trust-strip { margin-bottom:24px; }
+      .trust-strip { margin-bottom:22px; }
       .metric { padding:10px 8px; }
       .metric strong { font-size:15.5px; }
       .metric span { font-size:11px; }
@@ -469,9 +505,11 @@
       .tabs-bar { flex-direction:column; align-items:stretch; }
       .tabs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; width:100%; }
       .tab { padding:8px 6px; font-size:11.5px; text-align:center; line-height:1.25; }
-      .out-actions { width:100%; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; align-items:stretch; }
-      .out-actions .btn { width:100%; min-height:44px; padding:8px 10px; font-size:13px; white-space:nowrap; }
-      #downloadCleanHarBtn { grid-column:1 / -1; }
+      .out-actions { width:100%; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px; align-items:stretch; }
+      .out-actions > .btn, .export-more-menu > summary { width:100%; min-height:44px; padding:8px 12px; font-size:13px; white-space:nowrap; }
+      .export-more-panel { left:auto; right:0; width:min(240px, calc(100vw - 44px)); }
+      .deep-dive-tabs { gap:4px; padding:4px; margin-bottom:18px; }
+      .deep-dive-btn { font-size:12px; padding:7px 6px; }
       #demoCode { height:340px; }
       .landing-toast { left:12px; right:12px; width:auto; max-width:none; text-align:center; font-size:12.5px; padding:9px 12px; }
       .copy-btn { width:100%; }
@@ -623,30 +661,40 @@
                 <button type="button" role="tab" aria-selected="false" aria-controls="demoCode" class="tab" id="tabPrompt" data-tab="prompt" data-i18n="tabPrompt">AI Fix Prompt</button>
               </div>
               <div class="out-actions">
-                <button type="button" class="btn copy-btn" id="copySampleBtn" data-i18n="copyBtn">2. Copy Output</button>
-                <button type="button" class="btn" id="copyCurlBtn" data-i18n="copyCurlBtn">Safe cURL</button>
-                <button type="button" class="btn" id="copySlackBtn" data-i18n="copySlackBtn">Slack Card</button>
-                <button type="button" class="btn" id="downloadSampleBtn" data-i18n="downloadBtn">Download</button>
-                <button type="button" class="btn accent-outline hidden" id="downloadCleanHarBtn" data-i18n="downloadHarBtn">Clean .har</button>
-                <button type="button" class="btn" id="openGhIssueBtn" data-i18n="openGhIssueBtn">GitHub Issue</button>
+                <button type="button" class="btn primary copy-btn" id="copySampleBtn" data-i18n="copyBtn">2. Copy Output</button>
+                <details class="export-more-menu" id="exportMoreMenu">
+                  <summary class="btn" data-i18n="exportMoreBtn">More ▾</summary>
+                  <div class="export-more-panel" role="menu">
+                    <button type="button" class="btn" id="copyCurlBtn" data-i18n="copyCurlBtn">Safe cURL</button>
+                    <button type="button" class="btn" id="copySlackBtn" data-i18n="copySlackBtn">Slack Card</button>
+                    <button type="button" class="btn" id="downloadSampleBtn" data-i18n="downloadBtn">Download</button>
+                    <button type="button" class="btn accent-outline hidden" id="downloadCleanHarBtn" data-i18n="downloadHarBtn">Clean .har</button>
+                    <button type="button" class="btn" id="openGhIssueBtn" data-i18n="openGhIssueBtn">GitHub Issue</button>
+                  </div>
+                </details>
               </div>
             </div>
-            <div id="simStatsPill" class="sim-stats-pill" aria-live="polite" style="font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-border);border-radius:8px;padding:6px 10px;font-weight:600;"></div>
-            <div id="simTriageBar" aria-live="polite" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12px;">
+            <div id="simTriageBar" aria-live="polite" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12px;">
               <span id="simTriageBadge" class="triage-badge" data-sev="p0"></span>
               <span id="simTriageLayer" style="color:var(--text);font-weight:600;"></span>
               <code id="simTriageHash" style="padding:2px 6px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--muted);font-size:11.5px;"></code>
             </div>
-            <div id="simShieldBar" aria-live="polite" style="display:grid;gap:6px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                <strong id="simShieldTitle" style="color:var(--ok-text);">🛡️ Zero-Leak Shield Active</strong>
-                <span id="simShieldRatio" style="color:var(--muted);font-weight:600;">99% context saved</span>
+            <details class="shield-details" id="shieldDetails">
+              <summary data-i18n="shieldSummary">🛡️ Zero-Leak Shield &amp; Token Savings Details</summary>
+              <div class="shield-details-body">
+                <div id="simStatsPill" class="sim-stats-pill" aria-live="polite" style="font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-border);border-radius:8px;padding:6px 10px;font-weight:600;"></div>
+                <div id="simShieldBar" aria-live="polite" style="display:grid;gap:6px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--border);font-size:12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                    <strong id="simShieldTitle" style="color:var(--ok-text);">🛡️ Zero-Leak Shield Active</strong>
+                    <span id="simShieldRatio" style="color:var(--muted);font-weight:600;">99% context saved</span>
+                  </div>
+                  <div style="height:6px;border-radius:999px;background:var(--border);overflow:hidden" aria-hidden="true">
+                    <span id="simShieldFill" style="display:block;height:100%;width:99%;border-radius:999px;background:var(--ok-border);transition:width .3s ease"></span>
+                  </div>
+                  <div id="simShieldChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+                </div>
               </div>
-              <div style="height:6px;border-radius:999px;background:var(--border);overflow:hidden" aria-hidden="true">
-                <span id="simShieldFill" style="display:block;height:100%;width:99%;border-radius:999px;background:var(--ok-border);transition:width .3s ease"></span>
-              </div>
-              <div id="simShieldChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
-            </div>
+            </details>
             <div id="harEntryWrap" class="har-entry-wrap hidden">
               <label for="harEntrySelect" id="harEntryLabel">Failing Request:</label>
               <select id="harEntrySelect" class="har-entry-select" aria-label="Select failing HAR request"></select>
@@ -692,7 +740,13 @@
         <figcaption data-i18n="proofCaption">100% Local-First Architecture: Capture → 8-Pattern Secret Redaction → Deterministic Playwright .spec.ts / MCP / Client Widget (Zero Cloud Upload)</figcaption>
       </figure>
 
-      <section id="compare" aria-labelledby="compareTitle" style="margin-bottom:44px;">
+      <nav id="deepDiveTabs" class="deep-dive-tabs" role="tablist" aria-label="Details">
+        <button type="button" role="tab" class="deep-dive-btn" data-deep-tab="compare" aria-selected="true" data-i18n="ddCompare">vs Jam / Marker</button>
+        <button type="button" role="tab" class="deep-dive-btn" data-deep-tab="b2b-kit" aria-selected="false" data-i18n="ddB2b">1-Line Widget &amp; MCP</button>
+        <button type="button" role="tab" class="deep-dive-btn" data-deep-tab="pricing" aria-selected="false" data-i18n="ddPricing">ROI &amp; Pricing</button>
+      </nav>
+
+      <section id="compare" data-deep-panel="compare" aria-labelledby="compareTitle" style="margin-bottom:44px;">
         <h2 id="compareTitle" class="section-title" data-i18n="compareTitle">ReproSnap vs. Cloud Recorders (Jam.dev) vs. Manual DevTools</h2>
         <p class="section-sub" data-i18n="compareSub">Built for teams and solo developers who cannot upload internal staging data or session tokens to third-party cloud bug portals.</p>
         <div class="compare-wrap" tabindex="0" role="region" aria-labelledby="compareTitle">
@@ -741,7 +795,7 @@
         </div>
       </section>
 
-      <section id="b2b-kit" aria-labelledby="b2bTitle">
+      <section id="b2b-kit" data-deep-panel="b2b-kit" hidden aria-labelledby="b2bTitle">
         <h2 id="b2bTitle" class="section-title" data-i18n="b2bTitle">Zero-Install Client Widget &amp; Local MCP Server (B2B Ready)</h2>
         <p class="section-sub" data-i18n="b2bSub">Solve the two biggest complaints about Marker.io ($149/mo) &amp; Jam.dev ($14/seat/mo): non-technical clients hate installing extensions, and developers want bug context straight inside Claude Code &amp; Cursor.</p>
         <div class="b2b-grid">
@@ -789,7 +843,7 @@
         </div>
       </section>
 
-      <section id="pricing" aria-labelledby="pricingTitle">
+      <section id="pricing" data-deep-panel="pricing" hidden aria-labelledby="pricingTitle">
         <h2 id="pricingTitle" class="section-title" data-i18n="pricingTitle">Simple, Honest Developer Pricing</h2>
         <p class="section-sub" data-i18n="pricingSub">Everything you need for local debugging is free forever and MIT open source.</p>
 
@@ -954,6 +1008,11 @@
         tabPw: "Playwright (.spec.ts)",
         tabPrompt: "AI Fix Prompt",
         copyBtn: "2. Copy Output",
+        exportMoreBtn: "More ▾",
+        shieldSummary: "🛡️ Zero-Leak Shield & Token Savings Details",
+        ddCompare: "vs Jam / Marker",
+        ddB2b: "1-Line Widget & MCP",
+        ddPricing: "ROI & Pricing",
         copyCurlBtn: "Safe cURL",
         copySlackBtn: "Slack Card",
         codeFrameLocal: "0 B uploaded · local",
@@ -1100,6 +1159,11 @@
         tabPw: "Playwright (.spec.ts)",
         tabPrompt: "AI 수정 프롬프트",
         copyBtn: "2. 결과 복사",
+        exportMoreBtn: "더 내보내기 ▾",
+        shieldSummary: "🛡️ Zero-Leak 마스킹 · 토큰 절감 상세 보기",
+        ddCompare: "Jam·Marker 비교",
+        ddB2b: "1줄 위젯 · MCP",
+        ddPricing: "요금 · ROI 계산기",
         copyCurlBtn: "세정 cURL",
         copySlackBtn: "Slack 카드",
         codeFrameLocal: "외부 전송 0 B · 로컬 처리",
@@ -2455,6 +2519,42 @@
     const savedTheme = (() => { try { return localStorage.getItem("reprosnap.theme"); } catch { return null; } })();
     const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
     applyTheme(savedTheme || (prefersLight ? "light" : "dark"));
+
+    // Toss-style Deep-Dive Tabs & Overflow Export Menu auto-close
+    (() => {
+      const deepTabBtns = [...document.querySelectorAll("[data-deep-tab]")];
+      const deepPanels = [...document.querySelectorAll("[data-deep-panel]")];
+      const activateDeepTab = (id) => {
+        if (!deepPanels.some((p) => p.dataset.deepPanel === id)) return;
+        for (const btn of deepTabBtns) {
+          btn.setAttribute("aria-selected", String(btn.dataset.deepTab === id));
+        }
+        for (const panel of deepPanels) {
+          panel.hidden = panel.dataset.deepPanel !== id;
+        }
+      };
+      for (const btn of deepTabBtns) {
+        btn.addEventListener("click", () => activateDeepTab(btn.dataset.deepTab));
+      }
+      document.querySelectorAll('#jumpNav a[href^="#"]').forEach((link) => {
+        link.addEventListener("click", () => {
+          const targetId = (link.getAttribute("href") || "").slice(1);
+          if (["compare", "b2b-kit", "pricing"].includes(targetId)) activateDeepTab(targetId);
+        });
+      });
+      const initHash = (window.location.hash || "").slice(1);
+      if (["compare", "b2b-kit", "pricing"].includes(initHash)) activateDeepTab(initHash);
+
+      const moreMenu = document.getElementById("exportMoreMenu");
+      if (moreMenu) {
+        moreMenu.addEventListener("click", (e) => {
+          if (e.target && e.target.closest("button")) moreMenu.removeAttribute("open");
+        });
+        document.addEventListener("click", (e) => {
+          if (moreMenu.open && !moreMenu.contains(e.target)) moreMenu.removeAttribute("open");
+        });
+      }
+    })();
 
     // Privacy-safe UTM forwarding to Chrome Web Store install CTAs (0 analytics calls)
     (() => {
