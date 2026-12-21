@@ -258,3 +258,14 @@ test("buildPostmanCollectionJson exports all sanitized failing HAR entries into 
   assert.ok(!raw.includes("secret_jwt_1"));
   assert.ok(!raw.includes("one@example.com"));
 });
+
+test("landing buildOutputs returns detectedUrl, detectedHeaders, and detectedBody across HAR, paste, and simulator branches", () => {
+  const html = fs.readFileSync(path.join(process.cwd(), "landing", "index.html"), "utf8");
+  const urlMatches = html.match(/detectedUrl:\s*/g) || [];
+  const headerMatches = html.match(/detectedHeaders:\s*/g) || [];
+  const bodyMatches = html.match(/detectedBody:\s*/g) || [];
+  assert.ok(urlMatches.length >= 2, `Expected detectedUrl in HAR + simulator branches (and shorthand in paste), got ${urlMatches.length}`);
+  assert.ok(html.includes("detectedUrl,"), "paste branch must return detectedUrl");
+  assert.equal(headerMatches.length, 3, `Expected detectedHeaders in all 3 buildOutputs branches, got ${headerMatches.length}`);
+  assert.equal(bodyMatches.length, 3, `Expected detectedBody in all 3 buildOutputs branches, got ${bodyMatches.length}`);
+});

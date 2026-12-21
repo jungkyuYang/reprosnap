@@ -1797,6 +1797,9 @@
               rawLen: inputStr.length,
               detectedMethod: primary.method,
               detectedStatus: statusTag,
+              detectedUrl: primary.url,
+              detectedHeaders: primary.headers || {},
+              detectedBody: primary.requestBody || "",
               totalEntries: harRes.totalEntries,
               failedCount: harRes.failedEntries.length
             };
@@ -1862,7 +1865,22 @@
         responseBody: errorLines.join("\n")
       });
 
-      return { format: detectedFormat, md, pw, prompt, sanitizedHarJson: null, redactedCount: totalRedacted, redactionBreakdown, focusEntries: [], rawLen: inputStr.length, detectedMethod, detectedStatus };
+      return {
+        format: detectedFormat,
+        md,
+        pw,
+        prompt,
+        sanitizedHarJson: null,
+        redactedCount: totalRedacted,
+        redactionBreakdown,
+        focusEntries: [],
+        rawLen: inputStr.length,
+        detectedMethod,
+        detectedStatus,
+        detectedUrl,
+        detectedHeaders: reqParsed?.headers || {},
+        detectedBody: reqParsed?.body || "",
+      };
     }
 
     function buildOutputs() {
@@ -1923,6 +1941,7 @@
       ].join("\n");
 
       const redactedCount = (md.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
+      const simBody = JSON.stringify({ email: safeEmail, coupon });
       const prompt = buildFixPromptText({
         format: "demo",
         method: "POST",
@@ -1930,10 +1949,23 @@
         url: "https://api.example.com/v1/checkout",
         redactedCount,
         errorLines: [safeErr],
-        requestBody: JSON.stringify({ email: safeEmail, coupon }),
+        requestBody: simBody,
         responseBody: safeResp
       });
-      return { format: "demo", md, pw, prompt, sanitizedHarJson: null, redactedCount, rawLen: 0 };
+      return {
+        format: "demo",
+        md,
+        pw,
+        prompt,
+        sanitizedHarJson: null,
+        redactedCount,
+        rawLen: 0,
+        detectedMethod: "POST",
+        detectedStatus: 500,
+        detectedUrl: "https://api.example.com/v1/checkout",
+        detectedHeaders: { "content-type": "application/json" },
+        detectedBody: simBody,
+      };
     }
 
     function renderSim() {
