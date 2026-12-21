@@ -449,14 +449,75 @@ test("landing page exposes GitHub Releases RSS owned-audience feed, Copy as fetc
   assert.ok(html.includes('a[href^="https://chromewebstore.google.com/detail/reprosnap/"]'));
 });
 
-test("landing page wires shared headless Tabs (roving tabindex + arrow keys) and DropdownMenu (outside-click + Escape + arrow keys)", () => {
+test("landing page, embeddable widget, and extension popup share headless Dialog, Tabs, DropdownMenu, Disclosure, and Top-Layer Toast contracts", async () => {
   const html = fs.readFileSync(path.join(rootDir, "landing/index.html"), "utf8");
+  const widget = fs.readFileSync(path.join(rootDir, "landing/widget.js"), "utf8");
+  const popupHtml = fs.readFileSync(path.join(rootDir, "src/popup/popup.html"), "utf8");
+  const popupJs = fs.readFileSync(path.join(rootDir, "src/popup/popup.js"), "utf8");
+
+  // 1. Landing page: roving Tabs, DropdownMenu, Disclosure, Top-Layer Toast
   assert.match(html, /function\s+bindRovingTabs\(/);
   assert.match(html, /function\s+bindDropdownMenu\(/);
+  assert.match(html, /function\s+bindDisclosure\(/);
   assert.ok(html.includes('document.querySelectorAll(\'[role="tablist"]\').forEach((tl) => bindRovingTabs(tl))'));
   assert.ok(html.includes('bindDropdownMenu(document.getElementById("exportMoreMenu"))'));
+  assert.ok(html.includes('setAttribute("popover", "manual")'));
+  assert.ok(html.includes('el.dataset.slot = "toast"'));
   assert.ok(html.includes('event.key === "ArrowRight"'));
   assert.ok(html.includes('event.key === "ArrowDown"'));
   assert.ok(html.includes('event.key === "Escape"'));
   assert.ok(html.includes('aria-haspopup", "menu"'));
+
+  // 2. Embeddable widget: modal dialog focus trap + Escape focus restore + roving tablist
+  assert.ok(widget.includes('aria-modal="true"'));
+  assert.ok(widget.includes('aria-labelledby="rsPanelTitle"'));
+  assert.ok(widget.includes('data-slot="dialog"'));
+  assert.ok(widget.includes('role="tablist"'));
+  assert.ok(widget.includes('event.key === "Tab"'));
+  assert.ok(widget.includes('event.key === "ArrowRight"'));
+
+  // 3. Extension popup + shared headless primitives module
+  assert.ok(popupHtml.includes('data-slot="disclosure"'));
+  assert.ok(popupHtml.includes('data-slot="button"'));
+  assert.ok(popupJs.includes('bindDisclosure($("more"))'));
+
+  const { bindDisclosure, showTopLayerToast } = await import("../src/shared/ui/primitives.js");
+  let summaryFocused = false;
+  let keyHandler = null;
+  const attrs = new Map();
+  const summary = {
+    dataset: {},
+    setAttribute: (k, v) => attrs.set(k, v),
+    focus: () => { summaryFocused = true; },
+  };
+  const details = {
+    open: true,
+    dataset: {},
+    querySelector: () => summary,
+    removeAttribute: () => {},
+    addEventListener: (ev, fn) => { if (ev === "keydown") keyHandler = fn; },
+  };
+  bindDisclosure(details);
+  assert.equal(details.dataset.slot, "disclosure");
+  assert.equal(attrs.get("aria-expanded"), "true");
+  keyHandler({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+  assert.equal(details.open, false);
+  assert.equal(details.dataset.state, "closed");
+  assert.equal(summaryFocused, true);
+
+  let popoverShown = false;
+  const toastAttrs = new Map();
+  const fakeToast = {
+    dataset: {},
+    getAttribute: (k) => toastAttrs.get(k),
+    setAttribute: (k, v) => toastAttrs.set(k, v),
+    matches: () => false,
+    showPopover: () => { popoverShown = true; },
+    hidePopover: () => {},
+  };
+  showTopLayerToast(fakeToast, "Copied", 10);
+  clearTimeout(fakeToast._rsToastTimer);
+  assert.equal(toastAttrs.get("popover"), "manual");
+  assert.equal(fakeToast.dataset.slot, "toast");
+  assert.equal(popoverShown, true);
 });

@@ -482,7 +482,7 @@
     footer { text-align:center; color:var(--muted); font-size:12.5px; margin-top:40px; padding-top:20px; border-top:1px solid var(--border); }
     footer a { display:inline-flex; align-items:center; min-height:44px; padding:0 4px; color:var(--text); }
     .landing-toast {
-      position:fixed; right:20px; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); z-index:999;
+      position:fixed; inset:auto 20px calc(20px + env(safe-area-inset-bottom, 0px)) auto; margin:0; z-index:999;
       width:max-content; max-width:min(380px, calc(100vw - 24px)); padding:10px 15px; border-radius:12px;
       background:var(--card); border:1px solid var(--accent); color:var(--text);
       font-size:13px; font-weight:600; line-height:1.35; text-align:left; box-shadow:0 12px 28px rgba(0,0,0,.35);
@@ -2168,15 +2168,27 @@
         el = document.createElement("div");
         el.id = "landingToast";
         el.className = "landing-toast";
+        el.dataset.slot = "toast";
         el.setAttribute("role", "status");
         el.setAttribute("aria-live", "polite");
-        el.addEventListener("click", () => { el.dataset.open = "false"; });
+        el.setAttribute("popover", "manual");
+        el.addEventListener("click", () => {
+          el.dataset.open = "false";
+          el.dataset.state = "closed";
+          try { el.hidePopover?.(); } catch {}
+        });
         document.body.appendChild(el);
       }
       el.textContent = msg;
       el.dataset.open = "true";
+      el.dataset.state = "open";
+      try { if (!el.matches(":popover-open")) el.showPopover?.(); } catch {}
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.dataset.open = "false"; }, 2600);
+      toastTimer = setTimeout(() => {
+        el.dataset.open = "false";
+        el.dataset.state = "closed";
+        try { el.hidePopover?.(); } catch {}
+      }, 2600);
     }
 
     document.querySelectorAll(".mode-btn").forEach((btn) => {
@@ -2655,8 +2667,34 @@
       const initHash = (window.location.hash || "").slice(1);
       if (["compare", "b2b-kit", "pricing"].includes(initHash)) activateDeepTab(initHash);
 
+      function bindDisclosure(details) {
+        if (!details || details.dataset.rsDisclosureBound === "1" || details.dataset.rsMenuBound === "1") return;
+        const summary = details.querySelector(":scope > summary");
+        if (!summary) return;
+        details.dataset.rsDisclosureBound = "1";
+        details.dataset.slot = "disclosure";
+        details.dataset.state = details.open ? "open" : "closed";
+        summary.dataset.slot = "disclosure-trigger";
+        summary.setAttribute("aria-expanded", String(details.open));
+        details.addEventListener("toggle", () => {
+          summary.setAttribute("aria-expanded", String(details.open));
+          details.dataset.state = details.open ? "open" : "closed";
+        });
+        details.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && details.open) {
+            event.preventDefault();
+            event.stopPropagation();
+            details.removeAttribute("open");
+            summary.setAttribute("aria-expanded", "false");
+            details.dataset.state = "closed";
+            summary.focus({ preventScroll: true });
+          }
+        });
+      }
+
       document.querySelectorAll('[role="tablist"]').forEach((tl) => bindRovingTabs(tl));
       bindDropdownMenu(document.getElementById("exportMoreMenu"));
+      document.querySelectorAll("details:not(#exportMoreMenu)").forEach((d) => bindDisclosure(d));
     })();
 
     // Privacy-safe UTM forwarding to Chrome Web Store install CTAs (0 analytics calls)

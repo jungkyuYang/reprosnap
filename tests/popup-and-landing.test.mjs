@@ -9,7 +9,7 @@ const popupCss = fs.readFileSync(path.join(root, "src/popup/popup.css"), "utf8")
 const landingHtml = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
 
 test("popup exposes all 3 core export CTAs outside <details id=\"more\"> and keeps secondary options inside", () => {
-  const detailsIdx = popupHtml.indexOf('<details id="more">');
+  const detailsIdx = popupHtml.search(/<details\s+id="more"(?=[\s>])/);
   assert.ok(detailsIdx > 0, "secondary <details id='more'> must exist");
 
   const beforeDetails = popupHtml.slice(0, detailsIdx);

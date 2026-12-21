@@ -406,47 +406,49 @@
       }
       .rs-status { font-size: 11.5px; color: #86efac; min-height: 16px; }
     </style>
-    <button type="button" class="rs-fab" id="rsFab" aria-expanded="false">
+    <button type="button" class="rs-fab" id="rsFab" data-slot="dialog-trigger" aria-haspopup="dialog" aria-controls="rsPanel" aria-expanded="false">
       <span class="rs-dot" aria-hidden="true"></span>
       <span>${T.trigger}</span>
     </button>
-    <section class="rs-panel" id="rsPanel" role="dialog" aria-label="${T.title}" data-open="false">
-      <div class="rs-head">
+    <section class="rs-panel" id="rsPanel" role="dialog" aria-modal="true" aria-labelledby="rsPanelTitle" data-slot="dialog" data-open="false" data-state="closed">
+      <div class="rs-head" data-slot="dialog-header">
         <div>
-          <h3>${T.title}</h3>
-          <p>${T.sub}</p>
+          <h3 id="rsPanelTitle" data-slot="dialog-title">${T.title}</h3>
+          <p data-slot="dialog-description">${T.sub}</p>
         </div>
-        <button type="button" class="rs-close" id="rsClose" aria-label="${T.close}">×</button>
+        <button type="button" class="rs-close" id="rsClose" data-slot="dialog-close" aria-label="${T.close}">×</button>
       </div>
       <div class="rs-chips" id="rsChips"></div>
       <div class="rs-row">
-        <select id="rsCategory" aria-label="Category" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
+        <select id="rsCategory" data-slot="select" aria-label="Category" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
           <option value="ui">${isKo ? "유형: UI 깨짐" : "Type: UI Bug"}</option>
           <option value="api">${isKo ? "유형: API/데이터 오류" : "Type: API Error"}</option>
           <option value="flow">${isKo ? "유형: 기능/버튼 불능" : "Type: Broken Flow"}</option>
           <option value="copy">${isKo ? "유형: 문구/오타" : "Type: Copy / Text"}</option>
         </select>
-        <select id="rsSeverity" aria-label="Severity" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
+        <select id="rsSeverity" data-slot="select" aria-label="Severity" style="flex:1;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #475569;background:#111827;color:#f8fafc;font-size:12px;font-weight:600">
           <option value="normal">${isKo ? "심각도: 보통" : "Severity: Normal"}</option>
           <option value="high">${isKo ? "심각도: 긴급 (P0)" : "Severity: Urgent (P0)"}</option>
           <option value="low">${isKo ? "심각도: 낮음" : "Severity: Low"}</option>
         </select>
       </div>
       <div class="rs-row">
-        <button type="button" class="rs-btn" id="rsPickBtn">${T.pickBtn}</button>
-        <button type="button" class="rs-btn" id="rsDrawBtn">${T.drawBtn}</button>
-        <button type="button" class="rs-btn active" id="rsTabMd">.md</button>
-        <button type="button" class="rs-btn" id="rsTabPw">.spec.ts</button>
+        <button type="button" class="rs-btn" id="rsPickBtn" data-slot="button">${T.pickBtn}</button>
+        <button type="button" class="rs-btn" id="rsDrawBtn" data-slot="button">${T.drawBtn}</button>
+        <div class="rs-row" id="rsTabList" role="tablist" data-slot="tabs-list" aria-label="Output format">
+          <button type="button" class="rs-btn active" id="rsTabMd" role="tab" data-slot="tabs-trigger" aria-selected="true" tabindex="0">.md</button>
+          <button type="button" class="rs-btn" id="rsTabPw" role="tab" data-slot="tabs-trigger" aria-selected="false" tabindex="-1">.spec.ts</button>
+        </div>
       </div>
-      <textarea class="rs-note" id="rsNote" placeholder="${T.notePlaceholder}"></textarea>
-      <pre class="rs-pre" id="rsPreview"></pre>
-      <div class="rs-row">
-        <button type="button" class="rs-btn primary" id="rsCopyBtn">${T.copyMd}</button>
-        ${config.repo ? `<a class="rs-btn" id="rsGhLink" target="_blank" rel="noopener noreferrer">${T.openGh}</a>` : ""}
-        <a class="rs-btn" id="rsLinearLink" target="_blank" rel="noopener noreferrer">${T.openLinear}</a>
-        ${config.webhook ? `<button type="button" class="rs-btn" id="rsWebhookBtn">${T.sendHook}</button>` : ""}
+      <textarea class="rs-note" id="rsNote" data-slot="textarea" placeholder="${T.notePlaceholder}"></textarea>
+      <pre class="rs-pre" id="rsPreview" role="tabpanel" aria-labelledby="rsTabMd"></pre>
+      <div class="rs-row" data-slot="dialog-footer">
+        <button type="button" class="rs-btn primary" id="rsCopyBtn" data-slot="button">${T.copyMd}</button>
+        ${config.repo ? `<a class="rs-btn" id="rsGhLink" data-slot="button" target="_blank" rel="noopener noreferrer">${T.openGh}</a>` : ""}
+        <a class="rs-btn" id="rsLinearLink" data-slot="button" target="_blank" rel="noopener noreferrer">${T.openLinear}</a>
+        ${config.webhook ? `<button type="button" class="rs-btn" id="rsWebhookBtn" data-slot="button">${T.sendHook}</button>` : ""}
       </div>
-      <div class="rs-status" id="rsStatus" role="status" aria-live="polite"></div>
+      <div class="rs-status" id="rsStatus" data-slot="status" role="status" aria-live="polite"></div>
     </section>
   `;
 
@@ -622,20 +624,50 @@
     }
   }
 
+  const WIDGET_FOCUSABLE = 'button:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
   function openPanel() {
     state.isOpen = true;
     panel.setAttribute("data-open", "true");
+    panel.setAttribute("data-state", "open");
     fab.setAttribute("aria-expanded", "true");
     render();
+    closeBtn?.focus?.({ preventScroll: true });
   }
-  function closePanel() {
+  function closePanel(restoreFocus = true) {
     state.isOpen = false;
     panel.setAttribute("data-open", "false");
+    panel.setAttribute("data-state", "closed");
     fab.setAttribute("aria-expanded", "false");
+    if (restoreFocus) fab?.focus?.({ preventScroll: true });
   }
 
-  fab.addEventListener("click", () => (state.isOpen ? closePanel() : openPanel()));
-  closeBtn.addEventListener("click", closePanel);
+  panel.addEventListener("keydown", (event) => {
+    if (!state.isOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePanel(true);
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = Array.from(panel.querySelectorAll(WIDGET_FOCUSABLE)).filter((el) => !el.hidden);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const current = shadow.activeElement;
+      if (event.shiftKey && current === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && current === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  fab.addEventListener("click", () => (state.isOpen ? closePanel(true) : openPanel()));
+  closeBtn.addEventListener("click", () => closePanel(true));
   noteEl.addEventListener("input", render);
   if (categoryEl) {
     categoryEl.addEventListener("change", () => {
@@ -652,20 +684,37 @@
   if (drawBtn) {
     drawBtn.addEventListener("click", startBoxAnnotation);
   }
-  tabMd.addEventListener("click", () => {
-    state.activeTab = "md";
-    tabMd.classList.add("active");
-    tabPw.classList.remove("active");
+  function selectWidgetTab(kind) {
+    state.activeTab = kind;
+    const isMd = kind === "md";
+    tabMd.classList.toggle("active", isMd);
+    tabPw.classList.toggle("active", !isMd);
+    tabMd.setAttribute("aria-selected", String(isMd));
+    tabPw.setAttribute("aria-selected", String(!isMd));
+    tabMd.tabIndex = isMd ? 0 : -1;
+    tabPw.tabIndex = isMd ? -1 : 0;
+    previewEl.setAttribute("aria-labelledby", isMd ? "rsTabMd" : "rsTabPw");
     render();
-  });
-  tabPw.addEventListener("click", () => {
-    state.activeTab = "pw";
-    tabPw.classList.add("active");
-    tabMd.classList.remove("active");
-    render();
+  }
+  tabMd.addEventListener("click", () => selectWidgetTab("md"));
+  tabPw.addEventListener("click", () => selectWidgetTab("pw"));
+  const tabListEl = shadow.getElementById("rsTabList");
+  tabListEl?.addEventListener("keydown", (event) => {
+    const tabs = [tabMd, tabPw];
+    const idx = tabs.indexOf(shadow.activeElement);
+    if (idx < 0) return;
+    let nextIdx = -1;
+    if (event.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") nextIdx = 0;
+    else if (event.key === "End") nextIdx = tabs.length - 1;
+    if (nextIdx < 0) return;
+    event.preventDefault();
+    tabs[nextIdx].focus();
+    tabs[nextIdx].click();
   });
   pickBtn.addEventListener("click", () => {
-    closePanel();
+    closePanel(false);
     state.isPicking = true;
     statusEl.textContent = T.pickingHint;
     document.addEventListener("mousemove", onPickMove, true);

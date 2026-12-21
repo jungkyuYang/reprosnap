@@ -12,6 +12,7 @@ import {
 } from "../core/bundle-generator.js";
 import { deriveCaptureViewModel, computeClickAnnotations } from "./popup-model.js";
 import { createButtonFlasher, withButtonBusy, copyTextWithFallback, downloadBlob } from "./popup-helpers.js";
+import { bindDisclosure } from "../shared/ui/primitives.js";
 
 function createChromeAdapter(chrome) {
   return {
@@ -427,6 +428,7 @@ export function mountPopup({
   });
 
   async function init() {
+    bindDisclosure($("more"));
     const feedbackLink = $("feedbackLink");
     feedbackLink.href = buildFeedbackIssueUrl(feedbackLink.href, api.getVersion());
     const [savedRepo, draftNote, savedStats] = await Promise.all([
