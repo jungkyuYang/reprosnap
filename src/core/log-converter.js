@@ -60,36 +60,55 @@ export function buildCypressRequestSnippet({ url, method = "POST", headers = {},
   return lines.join("\n") + "\n";
 }
 
-export function buildPostmanCollectionJson({ url, method = "POST", headers = {}, body = "", name = "ReproSnap Sanitized Repro" }) {
-  const safeUrl = redactWithCount(url || "https://app.example.com/").text;
-  const safeMethod = String(method || "POST").toUpperCase();
-  const headerList = Object.entries(headers || {}).map(([key, value]) => ({
-    key,
-    value: SENSITIVE_HEADER_RE.test(key) ? "[REDACTED]" : redactWithCount(value).text
-  }));
-  const safeBody = body ? redactWithCount(body).text : "";
-  return JSON.stringify(
-    {
-      info: {
-        name,
-        schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-        description: "Zero-leak sanitized API reproduction exported locally by ReproSnap"
+export function buildPostmanCollectionJson({
+  url,
+  method = "POST",
+  headers = {},
+  body = "",
+  entries = null,
+  name = "ReproSnap Sanitized Repro",
+}) {
+  const sourceList =
+    Array.isArray(entries) && entries.length > 0
+      ? entries
+      : [{ url, method, headers, requestBody: body }];
+
+  const items = sourceList.map((entry, idx) => {
+    const safeUrl = redactWithCount(entry?.url || "https://app.example.com/").text;
+    const safeMethod = String(entry?.method || "POST").toUpperCase();
+    const headerList = Object.entries(entry?.headers || {}).map(([key, value]) => ({
+      key,
+      value: SENSITIVE_HEADER_RE.test(key) ? "[REDACTED]" : redactWithCount(value).text,
+    }));
+    const rawBody = entry?.requestBody ?? entry?.body ?? "";
+    const safeBody = rawBody ? redactWithCount(rawBody).text : "";
+    const itemName =
+      sourceList.length > 1 ? `${idx + 1}. ${safeMethod} ${safeUrl}` : `${safeMethod} ${safeUrl}`;
+    return {
+      name: itemName,
+      request: {
+        method: safeMethod,
+        header: headerList,
+        url: { raw: safeUrl },
+        ...(safeBody ? { body: { mode: "raw", raw: safeBody } } : {}),
       },
-      item: [
-        {
-          name: `${safeMethod} ${safeUrl}`,
-          request: {
-            method: safeMethod,
-            header: headerList,
-            url: { raw: safeUrl },
-            ...(safeBody ? { body: { mode: "raw", raw: safeBody } } : {})
-          }
-        }
-      ]
-    },
-    null,
-    2
-  ) + "\n";
+    };
+  });
+
+  return (
+    JSON.stringify(
+      {
+        info: {
+          name,
+          schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+          description: "Zero-leak sanitized API reproduction exported locally by ReproSnap",
+        },
+        item: items,
+      },
+      null,
+      2,
+    ) + "\n"
+  );
 }
 
 export function computeRedactionBreakdown(text, extra = {}) {

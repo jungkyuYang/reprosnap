@@ -225,6 +225,36 @@ test("landing page wires Cypress (.cy.ts) and Postman (.json) multi-framework ex
   const html = fs.readFileSync(path.join(process.cwd(), "landing", "index.html"), "utf8");
   assert.match(html, /id="copyCypressBtn"/);
   assert.match(html, /id="copyPostmanBtn"/);
+  assert.match(html, /id="downloadPostmanBtn"/);
   assert.match(html, /copyCypressBtn:\s*"Cypress \(\.cy\.ts\)"/);
   assert.match(html, /copyPostmanBtn:\s*"Postman \(\.json\)"/);
+  assert.match(html, /downloadPostmanBtn:\s*"Save Postman \.json"/);
+  assert.match(html, /downloadPostmanBtn:\s*"Postman \.json 저장"/);
+});
+
+test("buildPostmanCollectionJson exports all sanitized failing HAR entries into multi-item collection", async () => {
+  const { buildPostmanCollectionJson } = await import("../src/core/log-converter.js");
+  const raw = buildPostmanCollectionJson({
+    entries: [
+      {
+        method: "POST",
+        url: "https://api.example.com/checkout?token=secretA",
+        headers: { Authorization: "Bearer secret_jwt_1", "content-type": "application/json" },
+        requestBody: '{"email":"one@example.com"}'
+      },
+      {
+        method: "POST",
+        url: "https://api.example.com/graphql",
+        headers: { "content-type": "application/json" },
+        requestBody: '{"operationName":"GetOrder"}'
+      }
+    ]
+  });
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.item.length, 2);
+  assert.match(parsed.item[0].name, /^1\. POST /);
+  assert.match(parsed.item[1].name, /^2\. POST /);
+  assert.ok(!raw.includes("secretA"));
+  assert.ok(!raw.includes("secret_jwt_1"));
+  assert.ok(!raw.includes("one@example.com"));
 });
