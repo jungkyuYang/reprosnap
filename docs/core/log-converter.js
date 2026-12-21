@@ -2,11 +2,15 @@
  * Deterministic zero-install HAR / cURL / Console Log sanitizer & repro converter (0 AI tokens, 100% local).
  * Reuses ReproSnap's 8-pattern secret redactor + sensitive HTTP header/cookie scrubbing.
  */
-import { REDACTION_PATTERNS } from "./sanitizer.js";
+import { DOMAIN_REDACTION_PRESETS, REDACTION_PATTERNS } from "./sanitizer.js";
 
 const SENSITIVE_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-csrf-token|x-xsrf-token|x-session-token|x-amz-security-token)$/i;
 
-function detectGraphqlOrRpcError(responseText, requestBody) {
+function escapeRegExpStr(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function detectGraphqlOrRpcError(responseText, requestBody) {
   const resJson = tryParseJsonBody(responseText);
   if (!resJson || typeof resJson !== "object" || Array.isArray(resJson)) return null;
   let errorMessage = "";
@@ -124,20 +128,36 @@ export function computeRedactionBreakdown(text, extra = {}) {
   };
 }
 
-export function redactWithCount(text) {
+export function redactWithCount(text, options = {}) {
   let out = String(text ?? "");
   let count = 0;
-  for (const p of REDACTION_PATTERNS) {
+  const presets = Array.isArray(options?.presets) ? options.presets : [];
+  const customTerms = Array.isArray(options?.customTerms) ? options.customTerms : [];
+  const activePatterns = [...REDACTION_PATTERNS];
+  for (const key of presets) {
+    if (DOMAIN_REDACTION_PRESETS[key]) activePatterns.push(...DOMAIN_REDACTION_PRESETS[key]);
+  }
+  for (const p of activePatterns) {
     const m = out.match(p.regex);
     if (m) {
       count += m.length;
       out = out.replace(p.regex, p.replacement);
     }
   }
+  for (const term of customTerms) {
+    const cleanTerm = String(term || "").trim();
+    if (cleanTerm.length < 2) continue;
+    const re = new RegExp(escapeRegExpStr(cleanTerm), "gi");
+    const m = out.match(re);
+    if (m) {
+      count += m.length;
+      out = out.replace(re, "[REDACTED_CUSTOM]");
+    }
+  }
   return { text: out, count };
 }
 
-function sanitizeHeaderList(headers) {
+function sanitizeHeaderList(headers, options = {}) {
   let count = 0;
   const clean = [];
   for (const h of Array.isArray(headers) ? headers : []) {
@@ -148,7 +168,7 @@ function sanitizeHeaderList(headers) {
       if (rawVal && rawVal !== "[REDACTED]") count += 1;
       clean.push({ ...h, name, value: "[REDACTED]" });
     } else {
-      const r = redactWithCount(rawVal);
+      const r = redactWithCount(rawVal, options);
       count += r.count;
       clean.push({ ...h, name, value: r.text });
     }
@@ -167,7 +187,7 @@ function sanitizeCookieList(cookies) {
   return { cookies: clean, count };
 }
 
-export function sanitizeHarObject(harObj) {
+export function sanitizeHarObject(harObj, options = {}) {
   if (!harObj || typeof harObj !== "object" || !harObj.log || !Array.isArray(harObj.log.entries)) {
     return null;
   }
@@ -183,10 +203,10 @@ export function sanitizeHarObject(harObj) {
     const req = entry?.request || {};
     const res = entry?.response || {};
 
-    const urlRes = redactWithCount(req.url || "");
+    const urlRes = redactWithCount(req.url || "", options);
     redactedCount += urlRes.count;
 
-    const reqHeaders = sanitizeHeaderList(req.headers);
+    const reqHeaders = sanitizeHeaderList(req.headers, options);
     redactedCount += reqHeaders.count;
     for (const h of Array.isArray(req.headers) ? req.headers : []) {
       const n = String(h?.name || "").trim();
@@ -208,7 +228,7 @@ export function sanitizeHarObject(harObj) {
         }
         return { ...q, value: "[REDACTED]" };
       }
-      const r = redactWithCount(qVal);
+      const r = redactWithCount(qVal, options);
       redactedCount += r.count;
       return { ...q, value: r.text };
     });
@@ -216,20 +236,20 @@ export function sanitizeHarObject(harObj) {
     let postData = req.postData ? { ...req.postData } : undefined;
     if (postData) {
       if (typeof postData.text === "string") {
-        const pr = redactWithCount(postData.text);
+        const pr = redactWithCount(postData.text, options);
         redactedCount += pr.count;
         postData.text = pr.text;
       }
       if (Array.isArray(postData.params)) {
         postData.params = postData.params.map((p) => {
-          const pr = redactWithCount(p?.value ?? "");
+          const pr = redactWithCount(p?.value ?? "", options);
           redactedCount += pr.count;
           return { ...p, value: pr.text };
         });
       }
     }
 
-    const resHeaders = sanitizeHeaderList(res.headers);
+    const resHeaders = sanitizeHeaderList(res.headers, options);
     redactedCount += resHeaders.count;
     for (const h of Array.isArray(res.headers) ? res.headers : []) {
       const n = String(h?.name || "").trim();
@@ -243,7 +263,7 @@ export function sanitizeHarObject(harObj) {
 
     let content = res.content ? { ...res.content } : undefined;
     if (content && typeof content.text === "string") {
-      const cr = redactWithCount(content.text);
+      const cr = redactWithCount(content.text, options);
       redactedCount += cr.count;
       content.text = cr.text;
     }
@@ -318,14 +338,14 @@ export function sanitizeHarObject(harObj) {
   };
 }
 
-export function parseFetchSnippet(rawInput) {
+export function parseFetchSnippet(rawInput, options = {}) {
   const src = String(rawInput || "");
   const m = src.match(/\bfetch\s*\(\s*(['"`])(https?:\/\/[^'"`\s]+)\1(?:\s*,\s*(\{[\s\S]*\}))?\s*\)/i);
   if (!m) return null;
   let extraRedactions = 0;
   let authHeaderRedactions = 0;
   let cookieRedactions = 0;
-  const urlRes = redactWithCount(m[2]);
+  const urlRes = redactWithCount(m[2], options);
   extraRedactions += urlRes.count;
 
   const optsBlock = m[3] || "";
@@ -351,7 +371,7 @@ export function parseFetchSnippet(rawInput) {
           authHeaderRedactions += 1;
         }
       } else {
-        const vr = redactWithCount(rawVal);
+        const vr = redactWithCount(rawVal, options);
         extraRedactions += vr.count;
         const ln = name.toLowerCase();
         if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") {
@@ -367,7 +387,7 @@ export function parseFetchSnippet(rawInput) {
   if (bodyQuoted) {
     rawBody = (bodyQuoted[1] ?? bodyQuoted[2] ?? "").replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
   }
-  const bodyRes = redactWithCount(rawBody);
+  const bodyRes = redactWithCount(rawBody, options);
   extraRedactions += bodyRes.count;
   const method = methodMatch ? methodMatch[1].toUpperCase() : rawBody ? "POST" : "GET";
 
@@ -381,20 +401,20 @@ export function parseFetchSnippet(rawInput) {
   };
 }
 
-export function parseCurlCommand(rawInput) {
+export function parseCurlCommand(rawInput, options = {}) {
   const src = String(rawInput || "");
   const normalized = src.replace(/\\\r?\n/g, " ");
   let extraRedactions = 0;
 
   const urlMatch = normalized.match(/['"]?(https?:\/\/[^\s'"]+)['"]?/i);
   const rawUrl = urlMatch ? urlMatch[1] : "https://app.example.com/";
-  const urlRes = redactWithCount(rawUrl);
+  const urlRes = redactWithCount(rawUrl, options);
   extraRedactions += urlRes.count;
 
   const explicitMethod = normalized.match(/(?:-X|--request)\s+['"]?([A-Z]+)['"]?/i);
   const dataMatch = normalized.match(/(?:-d|--data|--data-raw|--data-binary)\s+(?:'([^']*)'|"((?:\\"|[^"])*)"|(\S+))/);
   const rawBody = dataMatch ? (dataMatch[1] ?? dataMatch[2]?.replace(/\\"/g, '"') ?? dataMatch[3] ?? "") : "";
-  const bodyRes = redactWithCount(rawBody);
+  const bodyRes = redactWithCount(rawBody, options);
   extraRedactions += bodyRes.count;
 
   const method = explicitMethod
@@ -417,7 +437,7 @@ export function parseCurlCommand(rawInput) {
       if (val && val !== "[REDACTED]") extraRedactions += 1;
       redactedHeaders.push(`${name}: [REDACTED]`);
     } else {
-      const vr = redactWithCount(val);
+      const vr = redactWithCount(val, options);
       extraRedactions += vr.count;
       const ln = name.toLowerCase();
       if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") {
@@ -518,7 +538,8 @@ function buildAiFixPrompt({ format, detectedMethod, detectedStatus, detectedUrl,
   return lines.join("\n");
 }
 
-export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0 } = {}) {
+export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0, presets = [], customTerms = [] } = {}) {
+  const redactOpts = { presets, customTerms };
   const inputStr = String(rawInput || "");
   const trimmed = inputStr.trim();
   const rawTokens = Math.max(1, Math.ceil(inputStr.length / 4));
@@ -528,7 +549,7 @@ export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0 } 
     try {
       const parsed = JSON.parse(trimmed);
       if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
-        const harRes = sanitizeHarObject(parsed);
+        const harRes = sanitizeHarObject(parsed, redactOpts);
         const safeIdx =
           Number.isInteger(focusIndex) && focusIndex >= 0 && focusIndex < harRes.focusEntries.length
             ? focusIndex
@@ -623,11 +644,11 @@ export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0 } 
 
   // 2) cURL, Chrome DevTools "Copy as fetch", or raw console log
   const isCurl = /^\s*curl\b/im.test(trimmed);
-  const fetchParsed = !isCurl ? parseFetchSnippet(inputStr) : null;
-  const cleaned = redactWithCount(inputStr);
+  const fetchParsed = !isCurl ? parseFetchSnippet(inputStr, redactOpts) : null;
+  const cleaned = redactWithCount(inputStr, redactOpts);
   const safe = cleaned.text.trim();
   const lines = safe.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const curlParsed = isCurl ? parseCurlCommand(inputStr) : null;
+  const curlParsed = isCurl ? parseCurlCommand(inputStr, redactOpts) : null;
   const reqParsed = curlParsed || fetchParsed;
   const detectedFormat = isCurl ? "curl" : fetchParsed ? "fetch" : "log";
 

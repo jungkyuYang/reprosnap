@@ -435,12 +435,14 @@ test("landing HTML enforces AXO input accessibility, single canonical 640px @med
 
 test("landing page exposes GitHub Releases RSS owned-audience feed, Copy as fetch sample trigger, and privacy-safe CWS UTM forwarding", () => {
   const html = fs.readFileSync(path.join(rootDir, "landing/index.html"), "utf8");
+  const coreConverter = fs.readFileSync(path.join(rootDir, "landing/core/log-converter.js"), "utf8");
   assert.ok(html.includes('href="https://github.com/jungkyuYang/reprosnap/releases.atom"'));
   assert.ok(html.includes('data-i18n="footReleases"'));
   assert.ok(html.includes('id="pasteFetchSampleBtn"'));
   assert.ok(html.includes('data-i18n="pasteFetchSampleBtn"'));
   assert.ok(html.includes('id="customRedactInput"'));
-  assert.ok(html.includes("[REDACTED_CUSTOM]"));
+  assert.ok(html.includes("customTerms:"));
+  assert.ok(coreConverter.includes("[REDACTED_CUSTOM]"));
   assert.ok(html.includes('id="copyCurlBtn"'));
   assert.ok(html.includes('id="copySlackBtn"'));
   assert.ok(html.includes('id="simTriageBar"'));

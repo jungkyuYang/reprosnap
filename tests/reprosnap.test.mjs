@@ -282,6 +282,11 @@ test("landing page imports canonical core ES modules instead of duplicating expo
   assert.ok(!html.includes("const REDACT_PATTERNS = ["), "landing must not duplicate REDACTION_PATTERNS");
   assert.ok(!html.includes("const DOMAIN_PRESET_PATTERNS = {"), "landing must not duplicate DOMAIN_REDACTION_PRESETS");
   assert.ok(!html.includes("function computeRedactionBreakdown("), "landing must not duplicate computeRedactionBreakdown");
+  assert.ok(!html.includes("function sanitizeHeaderList("), "landing must not duplicate sanitizeHeaderList");
+  assert.ok(!html.includes("function detectGraphqlOrRpcError("), "landing must not duplicate detectGraphqlOrRpcError");
+  assert.match(html, /coreSanitizeHarObject/);
+  assert.match(html, /coreParseFetchSnippet/);
+  assert.match(html, /coreParseCurlCommand/);
   assert.equal(
     fs.readFileSync(path.join(process.cwd(), "src", "core", "log-converter.js"), "utf8"),
     fs.readFileSync(path.join(process.cwd(), "docs", "core", "log-converter.js"), "utf8")
@@ -290,4 +295,56 @@ test("landing page imports canonical core ES modules instead of duplicating expo
     fs.readFileSync(path.join(process.cwd(), "src", "core", "sanitizer.js"), "utf8"),
     fs.readFileSync(path.join(process.cwd(), "docs", "core", "sanitizer.js"), "utf8")
   );
+});
+
+test("core log-converter parsers support opt-in domain presets and customTerms across HAR, cURL, fetch, and raw logs", async () => {
+  const { parseCurlCommand, parseFetchSnippet, sanitizeHarObject, convertRawInput } = await import("../src/core/log-converter.js");
+  const opts = { presets: ["kr_pii", "fintech"], customTerms: ["staging.acme.dev", "tenant_42"] };
+
+  const curl = parseCurlCommand(
+    `curl -X POST "https://staging.acme.dev/pay" -d '{"phone":"010-1234-5678","tenant":"tenant_42"}'`,
+    opts
+  );
+  assert.ok(curl.url.includes("[REDACTED_CUSTOM]"));
+  assert.ok(curl.body.includes("[REDACTED_KR_PHONE]"));
+  assert.ok(curl.body.includes("[REDACTED_CUSTOM]"));
+  assert.ok(!curl.body.includes("010-1234-5678"));
+  assert.ok(!curl.url.includes("staging.acme.dev"));
+
+  const fetched = parseFetchSnippet(
+    `fetch("https://staging.acme.dev/v2/card", { method: "POST", body: "{\\"card\\":\\"4111-2222-3333-4444\\"}" })`,
+    opts
+  );
+  assert.ok(fetched.url.includes("[REDACTED_CUSTOM]"));
+  assert.ok(fetched.body.includes("[REDACTED_CARD]"));
+  assert.ok(!fetched.body.includes("4111-2222-3333-4444"));
+
+  const har = sanitizeHarObject(
+    {
+      log: {
+        entries: [
+          {
+            request: {
+              method: "POST",
+              url: "https://staging.acme.dev/users",
+              headers: [],
+              cookies: [],
+              queryString: [],
+              postData: { text: '{"rrn":"900101-1234567","tenant":"tenant_42"}' }
+            },
+            response: { status: 500, statusText: "Error", headers: [], cookies: [], content: { text: "fail tenant_42" } }
+          }
+        ]
+      }
+    },
+    opts
+  );
+  assert.ok(har.focusEntries[0].url.includes("[REDACTED_CUSTOM]"));
+  assert.ok(har.focusEntries[0].requestBody.includes("[REDACTED_KR_RRN]"));
+  assert.ok(!har.focusEntries[0].requestBody.includes("900101-1234567"));
+
+  const converted = convertRawInput(`POST https://staging.acme.dev/api 500 phone=010-9876-5432 tenant_42`, opts);
+  assert.ok(!converted.md.includes("staging.acme.dev"));
+  assert.ok(!converted.md.includes("010-9876-5432"));
+  assert.ok(!converted.md.includes("tenant_42"));
 });

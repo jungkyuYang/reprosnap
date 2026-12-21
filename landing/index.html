@@ -568,7 +568,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">64/64 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">65/65 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -955,7 +955,12 @@
     import {
       buildCypressRequestSnippet,
       buildPostmanCollectionJson,
-      computeRedactionBreakdown
+      computeRedactionBreakdown,
+      detectGraphqlOrRpcError,
+      parseCurlCommand as coreParseCurlCommand,
+      parseFetchSnippet as coreParseFetchSnippet,
+      redactWithCount as coreRedactWithCount,
+      sanitizeHarObject as coreSanitizeHarObject
     } from "./core/log-converter.js";
 
     const I18N = {
@@ -975,7 +980,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "64/64 PASS",
+        m3Val: "65/65 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -1136,7 +1141,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "64/64 통과",
+        m3Val: "65/65 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1382,259 +1387,35 @@
         .slice(0, 12);
     }
 
-    function escapeRegExpStr(s) {
-      return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    }
-
     function getActiveRedactPresets() {
       return [...document.querySelectorAll('input[data-redact-preset]:checked')].map((el) => el.dataset.redactPreset);
     }
 
+    function getRedactOptions() {
+      return {
+        presets: getActiveRedactPresets(),
+        customTerms: getCustomRedactTerms()
+      };
+    }
+
     function redactWithCount(text) {
-      let out = String(text || "");
-      let count = 0;
-      const activePatterns = [...REDACT_PATTERNS];
-      for (const key of getActiveRedactPresets()) {
-        if (DOMAIN_PRESET_PATTERNS[key]) activePatterns.push(...DOMAIN_PRESET_PATTERNS[key]);
-      }
-      for (const p of activePatterns) {
-        const m = out.match(p.regex);
-        if (m) {
-          count += m.length;
-          out = out.replace(p.regex, p.replacement);
-        }
-      }
-      for (const term of getCustomRedactTerms()) {
-        const re = new RegExp(escapeRegExpStr(term), "gi");
-        const m = out.match(re);
-        if (m) {
-          count += m.length;
-          out = out.replace(re, "[REDACTED_CUSTOM]");
-        }
-      }
-      return { text: out, count };
+      return coreRedactWithCount(text, getRedactOptions());
     }
 
     function redact(text) {
       return redactWithCount(text).text;
     }
 
-    function sanitizeHeaderList(headers) {
-      let count = 0;
-      const clean = [];
-      for (const h of Array.isArray(headers) ? headers : []) {
-        const name = String(h?.name || "");
-        const rawVal = String(h?.value ?? "");
-        if (!name) continue;
-        if (SENSITIVE_HEADER_RE.test(name.trim())) {
-          if (rawVal && rawVal !== "[REDACTED]") count += 1;
-          clean.push({ ...h, name, value: "[REDACTED]" });
-        } else {
-          const r = redactWithCount(rawVal);
-          count += r.count;
-          clean.push({ ...h, name, value: r.text });
-        }
-      }
-      return { headers: clean, count };
-    }
-
-    function detectGraphqlOrRpcError(responseText, requestBody) {
-      if (!responseText || typeof responseText !== "string") return null;
-      const t = responseText.trim();
-      if (!t.startsWith("{")) return null;
-      try {
-        const resJson = JSON.parse(t);
-        if (!resJson || typeof resJson !== "object" || Array.isArray(resJson)) return null;
-        let kind = "";
-        let message = "";
-        if (Array.isArray(resJson.errors) && resJson.errors.length > 0) {
-          kind = "GraphQL";
-          const first = resJson.errors[0];
-          message = typeof first === "string" ? first : String(first?.message || first?.code || "GraphQL error");
-        } else if (resJson.error && typeof resJson.error === "object" && !Array.isArray(resJson.error) && Object.keys(resJson.error).length > 0) {
-          kind = "JSON-RPC";
-          message = String(resJson.error.message || resJson.error.code || "RPC error");
-        } else {
-          return null;
-        }
-        let operationName = "";
-        if (requestBody && requestBody.trim().startsWith("{")) {
-          try {
-            const rq = JSON.parse(requestBody.trim());
-            if (typeof rq?.operationName === "string") operationName = rq.operationName.slice(0, 64);
-          } catch {}
-        }
-        return { kind, operationName, message: message.slice(0, 180) };
-      } catch {
-        return null;
-      }
-    }
-
     function sanitizeHarObject(harObj) {
-      if (!harObj || typeof harObj !== "object" || !harObj.log || !Array.isArray(harObj.log.entries)) return null;
-      let redactedCount = 0;
-      let authHeaders = 0;
-      let cookies = 0;
-      let querySecrets = 0;
-      const sanitizedEntries = [];
-      const failedSummaries = [];
-      const allSummaries = [];
-      for (const entry of harObj.log.entries) {
-        const req = entry?.request || {};
-        const res = entry?.response || {};
-        const urlRes = redactWithCount(req.url || "");
-        redactedCount += urlRes.count;
-        const reqHeaders = sanitizeHeaderList(req.headers);
-        redactedCount += reqHeaders.count;
-        for (const h of Array.isArray(req.headers) ? req.headers : []) {
-          const n = String(h?.name || "").trim();
-          if (/^(?:cookie|set-cookie)$/i.test(n) && h?.value && h.value !== "[REDACTED]") cookies += 1;
-          else if (SENSITIVE_HEADER_RE.test(n) && h?.value && h.value !== "[REDACTED]") authHeaders += 1;
-        }
-        const reqCookies = (Array.isArray(req.cookies) ? req.cookies : []).map((c) => {
-          if (c?.value && c.value !== "[REDACTED]") { redactedCount += 1; cookies += 1; }
-          return { ...c, value: "[REDACTED]" };
-        });
-        const queryString = (Array.isArray(req.queryString) ? req.queryString : []).map((q) => {
-          const qName = String(q?.name || "");
-          const qVal = String(q?.value ?? "");
-          if (/(?:token|secret|key|auth|password|passwd|session|sid|jwt|csrf|sig|code)/i.test(qName)) {
-            if (qVal && qVal !== "[REDACTED]") { redactedCount += 1; querySecrets += 1; }
-            return { ...q, value: "[REDACTED]" };
-          }
-          const r = redactWithCount(qVal);
-          redactedCount += r.count;
-          return { ...q, value: r.text };
-        });
-        let postData = req.postData ? { ...req.postData } : undefined;
-        if (postData && typeof postData.text === "string") {
-          const pr = redactWithCount(postData.text);
-          redactedCount += pr.count;
-          postData.text = pr.text;
-        }
-        const resHeaders = sanitizeHeaderList(res.headers);
-        redactedCount += resHeaders.count;
-        for (const h of Array.isArray(res.headers) ? res.headers : []) {
-          const n = String(h?.name || "").trim();
-          if (/^(?:cookie|set-cookie)$/i.test(n) && h?.value && h.value !== "[REDACTED]") cookies += 1;
-          else if (SENSITIVE_HEADER_RE.test(n) && h?.value && h.value !== "[REDACTED]") authHeaders += 1;
-        }
-        const resCookies = (Array.isArray(res.cookies) ? res.cookies : []).map((c) => {
-          if (c?.value && c.value !== "[REDACTED]") { redactedCount += 1; cookies += 1; }
-          return { ...c, value: "[REDACTED]" };
-        });
-        let content = res.content ? { ...res.content } : undefined;
-        if (content && typeof content.text === "string") {
-          const cr = redactWithCount(content.text);
-          redactedCount += cr.count;
-          content.text = cr.text;
-        }
-        const cleanEntry = {
-          ...entry,
-          request: { ...req, method: String(req.method || "GET").toUpperCase(), url: urlRes.text, headers: reqHeaders.headers, cookies: reqCookies, queryString, ...(postData ? { postData } : {}) },
-          response: { ...res, status: Number(res.status) || 0, statusText: String(res.statusText || ""), headers: resHeaders.headers, cookies: resCookies, ...(content ? { content } : {}) }
-        };
-        sanitizedEntries.push(cleanEntry);
-        const safeReqHeaders = {};
-        for (const h of reqHeaders.headers) {
-          const ln = h.name.toLowerCase();
-          if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") safeReqHeaders[ln] = h.value;
-        }
-        const graphqlError = detectGraphqlOrRpcError(content?.text || "", postData?.text || "");
-        const summary = {
-          method: cleanEntry.request.method,
-          url: cleanEntry.request.url,
-          status: cleanEntry.response.status,
-          timeMs: Math.max(0, Math.round(Number(entry?.time) || 0)),
-          headers: safeReqHeaders,
-          requestBody: postData?.text ? postData.text.slice(0, 600) : "",
-          responseBody: content?.text ? content.text.slice(0, 600) : "",
-          graphqlError
-        };
-        allSummaries.push(summary);
-        if (summary.status >= 400 || summary.status === 0 || Boolean(graphqlError)) failedSummaries.push(summary);
-      }
-      return {
-        sanitizedHar: { ...harObj, log: { ...harObj.log, entries: sanitizedEntries } },
-        redactedCount,
-        redactionMeta: { authHeaders, cookies, querySecrets },
-        totalEntries: sanitizedEntries.length,
-        failedEntries: failedSummaries,
-        focusEntries: failedSummaries.length ? failedSummaries.slice(0, 8) : allSummaries.slice(0, 3)
-      };
+      return coreSanitizeHarObject(harObj, getRedactOptions());
     }
 
     function parseFetchSnippet(rawInput) {
-      const src = String(rawInput || "");
-      const m = src.match(/\bfetch\s*\(\s*(['"`])(https?:\/\/[^'"`\s]+)\1(?:\s*,\s*(\{[\s\S]*\}))?\s*\)/i);
-      if (!m) return null;
-      let extraRedactions = 0;
-      let authHeaders = 0;
-      let cookies = 0;
-      const urlRes = redactWithCount(m[2]);
-      extraRedactions += urlRes.count;
-      const optsBlock = m[3] || "";
-      const methodMatch = optsBlock.match(/["']?method["']?\s*:\s*['"]([A-Za-z]+)['"]/i);
-      const headers = {};
-      const headersObjMatch = optsBlock.match(/["']?headers["']?\s*:\s*\{([\s\S]*?)\}/i);
-      if (headersObjMatch) {
-        const pairRe = /["']([^"']+)["']\s*:\s*["']((?:\\.|[^"'])*)["']/g;
-        let pm;
-        while ((pm = pairRe.exec(headersObjMatch[1])) !== null) {
-          const name = pm[1].trim();
-          const rawVal = pm[2].replace(/\\"/g, '"').replace(/\\'/g, "'");
-          if (/^(?:cookie|set-cookie)$/i.test(name)) {
-            if (rawVal && rawVal !== "[REDACTED]") { extraRedactions += 1; cookies += 1; }
-          } else if (SENSITIVE_HEADER_RE.test(name)) {
-            if (rawVal && rawVal !== "[REDACTED]") { extraRedactions += 1; authHeaders += 1; }
-          } else {
-            const vr = redactWithCount(rawVal);
-            extraRedactions += vr.count;
-            const ln = name.toLowerCase();
-            if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") headers[ln] = vr.text;
-          }
-        }
-      }
-      let rawBody = "";
-      const bodyQuoted = optsBlock.match(/["']?body["']?\s*:\s*(?:"((?:\\.|[^"])*)"|'((?:\\.|[^'])*)')/i);
-      if (bodyQuoted) rawBody = (bodyQuoted[1] ?? bodyQuoted[2] ?? "").replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
-      const bodyRes = redactWithCount(rawBody);
-      extraRedactions += bodyRes.count;
-      const method = methodMatch ? methodMatch[1].toUpperCase() : (rawBody ? "POST" : "GET");
-      return { method, url: urlRes.text, headers, body: bodyRes.text, redactedCount: extraRedactions, redactionMeta: { authHeaders, cookies, querySecrets: 0 } };
+      return coreParseFetchSnippet(rawInput, getRedactOptions());
     }
 
     function parseCurlCommand(rawInput) {
-      const normalized = String(rawInput || "").replace(/\\\r?\n/g, " ");
-      let extraRedactions = 0;
-      const urlMatch = normalized.match(/['"]?(https?:\/\/[^\s'"]+)['"]?/i);
-      const urlRes = redactWithCount(urlMatch ? urlMatch[1] : "https://app.example.com/");
-      extraRedactions += urlRes.count;
-      const explicitMethod = normalized.match(/(?:-X|--request)\s+['"]?([A-Z]+)['"]?/i);
-      const dataMatch = normalized.match(/(?:-d|--data|--data-raw|--data-binary)\s+(?:'([^']*)'|"((?:\\"|[^"])*)"|(\S+))/);
-      const rawBody = dataMatch ? (dataMatch[1] ?? dataMatch[2]?.replace(/\\"/g, '"') ?? dataMatch[3] ?? "") : "";
-      const bodyRes = redactWithCount(rawBody);
-      extraRedactions += bodyRes.count;
-      const method = explicitMethod ? explicitMethod[1].toUpperCase() : (rawBody ? "POST" : "GET");
-      const headers = {};
-      const headerRe = /(?:-H|--header)\s+(?:'([^']*)'|"((?:\\"|[^"])*)")/gi;
-      let hm;
-      while ((hm = headerRe.exec(normalized)) !== null) {
-        const pair = hm[1] ?? hm[2] ?? "";
-        const colon = pair.indexOf(":");
-        if (colon <= 0) continue;
-        const name = pair.slice(0, colon).trim();
-        const val = pair.slice(colon + 1).trim();
-        if (SENSITIVE_HEADER_RE.test(name)) {
-          if (val && val !== "[REDACTED]") extraRedactions += 1;
-        } else {
-          const vr = redactWithCount(val);
-          extraRedactions += vr.count;
-          const ln = name.toLowerCase();
-          if (ln === "content-type" || ln === "accept" || ln === "x-requested-with") headers[ln] = vr.text;
-        }
-      }
-      return { method, url: urlRes.text, headers, body: bodyRes.text, redactedCount: extraRedactions };
+      return coreParseCurlCommand(rawInput, getRedactOptions());
     }
 
     function buildPwFetchCode({ url, method, headers, body, status, redactedCount, label, graphqlError = null }) {
