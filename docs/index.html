@@ -261,8 +261,8 @@
       border-color:var(--accent); background:var(--card-alt); color:var(--text);
     }
     .har-dropzone strong { display:block; color:var(--accent2); font-size:13px; margin-bottom:2px; }
-    .paste-btn-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(112px, 1fr)); gap:8px; }
-    .paste-btn-row .btn { min-width:0; padding:10px 6px; font-size:12.5px; }
+    .paste-btn-row { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
+    .paste-btn-row .btn { min-width:0; padding:10px 4px; font-size:12px; white-space:nowrap; }
     .out-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     @media (max-width:480px) { .paste-btn-row { grid-template-columns:1fr; } }
     .roi-panel {
@@ -521,9 +521,9 @@
               <textarea id="pasteLogInput" spellcheck="false" placeholder="POST https://api.example.com/v1/orders?token=secret123&#10;Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...&#10;TypeError: Cannot read properties of undefined"></textarea>
             </label>
             <div class="paste-btn-row">
-              <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">cURL Sample</button>
-              <button type="button" class="btn accent-outline" id="pasteFetchSampleBtn" data-i18n="pasteFetchSampleBtn">fetch() Sample</button>
-              <button type="button" class="btn accent-outline" id="pasteHarSampleBtn" data-i18n="pasteHarSampleBtn">.har Sample</button>
+              <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">cURL Demo</button>
+              <button type="button" class="btn accent-outline" id="pasteFetchSampleBtn" data-i18n="pasteFetchSampleBtn">fetch() Demo</button>
+              <button type="button" class="btn accent-outline" id="pasteHarSampleBtn" data-i18n="pasteHarSampleBtn">.har Demo</button>
             </div>
             <button type="button" class="btn" id="pasteClearBtn" data-i18n="pasteClearBtn">Clear Input</button>
             <div class="sim-log" id="pasteStatus" role="status" aria-live="polite"></div>
@@ -842,9 +842,9 @@
         harDropTitle: "Drop Chrome DevTools .har / .log file (or click)",
         harDropHint: "Scrubs Cookie, Authorization, JWT, API keys & emails 100% in browser",
         pasteLabel: "Or paste raw console error, cURL, fetch/XHR log, or HAR JSON",
-        pasteSampleBtn: "cURL Sample",
-        pasteFetchSampleBtn: "fetch() Sample",
-        pasteHarSampleBtn: ".har Sample",
+        pasteSampleBtn: "cURL Demo",
+        pasteFetchSampleBtn: "fetch() Demo",
+        pasteHarSampleBtn: ".har Demo",
         pasteClearBtn: "Clear Input",
         tabMd: "AI Bug Report (.md)",
         tabPw: "Playwright (.spec.ts)",
