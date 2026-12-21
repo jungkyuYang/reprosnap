@@ -269,3 +269,18 @@ test("landing buildOutputs returns detectedUrl, detectedHeaders, and detectedBod
   assert.equal(headerMatches.length, 3, `Expected detectedHeaders in all 3 buildOutputs branches, got ${headerMatches.length}`);
   assert.equal(bodyMatches.length, 3, `Expected detectedBody in all 3 buildOutputs branches, got ${bodyMatches.length}`);
 });
+
+test("landing page imports canonical core ES modules instead of duplicating export serializers", () => {
+  const html = fs.readFileSync(path.join(process.cwd(), "landing", "index.html"), "utf8");
+  assert.match(html, /<script\s+type="module">/);
+  assert.match(html, /import\s*\{\s*buildPlaywrightCiWorkflow\s*\}\s*from\s*"\.\/core\/sanitizer\.js"/);
+  assert.match(html, /import\s*\{\s*buildCypressRequestSnippet,\s*buildPostmanCollectionJson\s*\}\s*from\s*"\.\/core\/log-converter\.js"/);
+  assert.equal(
+    fs.readFileSync(path.join(process.cwd(), "src", "core", "log-converter.js"), "utf8"),
+    fs.readFileSync(path.join(process.cwd(), "docs", "core", "log-converter.js"), "utf8")
+  );
+  assert.equal(
+    fs.readFileSync(path.join(process.cwd(), "src", "core", "sanitizer.js"), "utf8"),
+    fs.readFileSync(path.join(process.cwd(), "docs", "core", "sanitizer.js"), "utf8")
+  );
+});
