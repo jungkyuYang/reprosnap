@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
   <meta name="google-site-verification" content="3mfn68uBHmGr29i4LNaTsSU1Z0BomKDQ6ohhGfKzCwY" />
   <title>ReproSnap — 1-Click Browser Bug to Claude Code / Cursor &amp; Playwright Repro</title>
   <meta name="description" content="100% local-first Chrome MV3 extension (&lt; 50 KB, 0 runtime deps), 1-line zero-install client bug widget (widget.js), and local stdio MCP server for Claude Code &amp; Cursor. Capture console errors, failed APIs, and click trails with 8-pattern local secret redaction at $0 AI token cost." />
@@ -739,7 +741,7 @@
       </section>
 
       <figure class="proof-figure">
-        <img src="screenshots/architecture-diagram.png" alt="ReproSnap local-first MV3 architecture: browser capture, 8-pattern local redaction, Playwright synthesis, and loopback bridge" width="1200" height="630" loading="lazy" />
+        <img src="screenshots/architecture-diagram.png" alt="ReproSnap local-first MV3 architecture: browser capture, 8-pattern local redaction, Playwright synthesis, and loopback bridge" width="1200" height="630" loading="lazy" decoding="async" />
         <figcaption data-i18n="proofCaption">100% Local-First Architecture: Capture → 8-Pattern Secret Redaction → Deterministic Playwright .spec.ts / MCP / Client Widget (Zero Cloud Upload)</figcaption>
       </figure>
 
