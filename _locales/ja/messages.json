@@ -1,0 +1,18 @@
+{
+  "appName": {
+    "message": "ReproSnap — ローカルHAR・Playwrightバグ再現",
+    "description": "日本語 Chrome Web Store タイトル (35文字)"
+  },
+  "shortName": {
+    "message": "ReproSnap",
+    "description": "短い拡張機能名"
+  },
+  "appDesc": {
+    "message": "コンソールエラーや失敗API・HAR/cURLをローカルで機密マスクし、Playwright・Cypress・Postman・AIプロンプトへ1クリック出力。",
+    "description": "日本語 Chrome Web Store 概要 (78文字 <= 132文字)"
+  },
+  "actionTitle": {
+    "message": "ReproSnap — AIエージェント用バグ取得",
+    "description": "ツールバーのツールチップ"
+  }
+}

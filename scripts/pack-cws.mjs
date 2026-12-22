@@ -33,7 +33,19 @@ function walkSrc(dir, relBase = 'src') {
   return results;
 }
 
-const files = [...RUNTIME_FILES, ...walkSrc(path.join(root, 'src'))].sort();
+const EXTENSION_EXCLUDES = new Set([
+  'src/core/log-converter.js', // Landing/CLI .har/cURL converter (not imported by MV3 extension runtime)
+]);
+
+const localeFiles = fs.existsSync(path.join(root, '_locales'))
+  ? walkSrc(path.join(root, '_locales'), '_locales')
+  : [];
+
+const files = [
+  ...RUNTIME_FILES,
+  ...localeFiles,
+  ...walkSrc(path.join(root, 'src')).filter((rel) => !EXTENSION_EXCLUDES.has(rel)),
+].sort();
 
 // Verify every file referenced by manifest.json is included in the zip
 const requiredFromManifest = [
@@ -120,7 +132,7 @@ eocd.writeUInt32LE(centralSize, 12);
 eocd.writeUInt32LE(offset, 16);
 eocd.writeUInt16LE(0, 20);
 
-const MAX_ZIP_BYTES = 50 * 1024; // 50 KiB hard budget (includes HiDPI 16/32/48/128 PNG icons)
+const MAX_ZIP_BYTES = 56 * 1024; // 56 KiB hard budget (includes HiDPI 16/24/32/48/128 PNG icons + 3 _locales)
 const zipBuf = Buffer.concat([...localChunks, ...centralChunks, eocd]);
 fs.writeFileSync(outZip, zipBuf);
 if (zipBuf.length > MAX_ZIP_BYTES) {

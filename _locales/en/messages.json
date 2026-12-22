@@ -1,0 +1,18 @@
+{
+  "appName": {
+    "message": "ReproSnap — Local HAR & Playwright Bug Repro",
+    "description": "Chrome Web Store title (44 chars <= 45 recommended / 75 max)"
+  },
+  "shortName": {
+    "message": "ReproSnap",
+    "description": "Short extension name (<= 12 chars)"
+  },
+  "appDesc": {
+    "message": "Capture console errors, HAR/cURL & failed APIs locally — auto-redact secrets & export Playwright, Cypress, Postman & AI prompts.",
+    "description": "Chrome Web Store summary (128 chars <= 132 max)"
+  },
+  "actionTitle": {
+    "message": "ReproSnap — Capture Bug for AI Agent",
+    "description": "Toolbar button tooltip"
+  }
+}

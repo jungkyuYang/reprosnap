@@ -88,10 +88,19 @@ test("sanitizeSnapshot excludes screenshotDataUrl by default unless opted in", (
   assert.equal(sanitizeSnapshot(raw, { includeScreenshot: true }).screenshotDataUrl, "data:image/png;base64,AAA");
 });
 
-test("manifest.json is CWS-compliant MV3 without <all_urls> or web_accessible_resources and includes all icons", () => {
+test("manifest.json is CWS-compliant MV3 without <all_urls> or web_accessible_resources, has valid _locales, and includes all icons", () => {
   const manifest = JSON.parse(fs.readFileSync(path.resolve("manifest.json"), "utf8"));
   assert.equal(manifest.manifest_version, 3);
-  assert.ok(manifest.description.length <= 132, `CWS description limit is 132 chars, got ${manifest.description.length}`);
+  assert.equal(manifest.default_locale, "en");
+  for (const loc of ["en", "ko", "ja"]) {
+    const msgs = JSON.parse(fs.readFileSync(path.resolve("_locales", loc, "messages.json"), "utf8"));
+    const title = msgs.appName?.message || "";
+    const shortName = msgs.shortName?.message || "";
+    const desc = msgs.appDesc?.message || "";
+    assert.ok(title.length > 0 && title.length <= 45, `${loc} title must be <=45 chars, got ${title.length}`);
+    assert.ok(shortName.length > 0 && shortName.length <= 12, `${loc} shortName must be <=12 chars, got ${shortName.length}`);
+    assert.ok(desc.length > 0 && desc.length <= 132, `${loc} description must be <=132 chars, got ${desc.length}`);
+  }
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage"]);
   assert.equal(manifest.content_scripts, undefined);
   assert.equal(manifest.web_accessible_resources, undefined);

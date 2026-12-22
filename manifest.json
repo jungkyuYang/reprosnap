@@ -1,8 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "ReproSnap — Bug to AI Agent & Playwright Repro",
+  "default_locale": "en",
+  "name": "__MSG_appName__",
+  "short_name": "__MSG_shortName__",
   "version": "0.3.6",
-  "description": "Capture console errors, failed fetch/XHR payloads & click trails locally — export 1-click AI prompts & Playwright specs.",
+  "description": "__MSG_appDesc__",
   "icons": {
     "16": "assets/icon-16.png",
     "32": "assets/icon-32.png",
@@ -19,7 +21,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "ReproSnap — Capture Bug for AI Agent",
+    "default_title": "__MSG_actionTitle__",
     "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "assets/icon-16.png",

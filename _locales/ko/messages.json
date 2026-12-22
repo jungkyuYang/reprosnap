@@ -1,0 +1,18 @@
+{
+  "appName": {
+    "message": "ReproSnap — 로컬 HAR·Playwright 버그 재현",
+    "description": "한국어 Chrome Web Store 제목 (35자)"
+  },
+  "shortName": {
+    "message": "ReproSnap",
+    "description": "짧은 이름"
+  },
+  "appDesc": {
+    "message": "콘솔 오류·실패 API·HAR/cURL을 로컬에서 민감정보 마스킹 후 Playwright·Cypress·Postman·AI 프롬프트로 1클릭 변환.",
+    "description": "한국어 Chrome Web Store 요약 (75자 <= 132자)"
+  },
+  "actionTitle": {
+    "message": "ReproSnap — AI 에이전트용 버그 캡처",
+    "description": "툴바 툴팁"
+  }
+}
