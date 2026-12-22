@@ -357,3 +357,29 @@ test("core log-converter parsers support opt-in domain presets and customTerms a
   assert.ok(!converted.md.includes("010-9876-5432"));
   assert.ok(!converted.md.includes("tenant_42"));
 });
+
+test("sanitizeText redacts PEM private keys and modern 2026 AI/SaaS provider keys", () => {
+  const raw = [
+    "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAzFAKEKEYDATA1234567890\n-----END RSA PRIVATE KEY-----",
+    "pplx-1234567890abcdefghijklmnop",
+    "xai-9876543210zyxwvutsrqponmlk",
+    "lin_api_AbCdEfGhIjKlMnOpQrStUvWxYz",
+    "sbp_1234567890abcdef1234567890",
+    "sb_secret_AbCdEfGhIjKlMnOpQrStUvWx",
+    "re_1234567890AbCdEfGhIjKlMnOp"
+  ].join(" | ");
+  const clean = sanitizeText(raw);
+
+  assert.match(clean, /\[REDACTED_PRIVATE_KEY\]/);
+  for (const leaked of [
+    "MIIEpAIBAAKCAQEAzFAKEKEYDATA1234567890",
+    "pplx-1234567890",
+    "xai-9876543210",
+    "lin_api_AbCdEfGh",
+    "sbp_1234567890",
+    "sb_secret_AbCdEfGh",
+    "re_1234567890"
+  ]) {
+    assert.ok(!clean.includes(leaked), `Expected modern secret to be redacted: ${leaked}`);
+  }
+});
