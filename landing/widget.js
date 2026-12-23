@@ -15,6 +15,10 @@
   if (globalScope.ReproSnapWidget && globalScope.ReproSnapWidget.__mounted) return;
 
   const REDACT_PATTERNS = [
+    {
+      regex: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
+      replacement: "[REDACTED_PRIVATE_KEY]",
+    },
     { regex: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, replacement: "Bearer [REDACTED]" },
     { regex: /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, replacement: "Basic [REDACTED]" },
     { regex: /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi, replacement: "$1[REDACTED_CREDS]@" },
@@ -763,12 +767,19 @@
     }
   });
   if (webhookBtn && config.webhook && origFetch) {
+    let webhookBusy = false;
     webhookBtn.addEventListener("click", async () => {
+      if (webhookBusy) return;
+      webhookBusy = true;
+      webhookBtn.disabled = true;
       const bundle = buildBundle(noteEl.value);
       statusEl.textContent = isKo ? "전송 중..." : "Sending...";
       try {
         const res = await origFetch(config.webhook, {
           method: "POST",
+          ...(typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+            ? { signal: AbortSignal.timeout(10000) }
+            : {}),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             source: "reprosnap-widget",
@@ -783,6 +794,9 @@
           : `HTTP ${res.status}`;
       } catch {
         statusEl.textContent = isKo ? "Webhook 전송 실패 (CORS/네트워크 확인)" : "Webhook failed (check CORS/network)";
+      } finally {
+        webhookBusy = false;
+        webhookBtn.disabled = false;
       }
     });
   }

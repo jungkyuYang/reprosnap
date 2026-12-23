@@ -25,6 +25,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   (async () => {
     try {
+      const popupUrl = chrome.runtime.getURL?.("src/popup/popup.html");
+      const wrongExt = Boolean(sender?.id && chrome.runtime.id && sender.id !== chrome.runtime.id);
+      const wrongUrl = Boolean(popupUrl && sender?.url !== popupUrl);
+      if (wrongExt || wrongUrl) {
+        sendResponse({ ok: false, error: "Unauthorized sender." });
+        return;
+      }
+
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab || !tab.id) {
         sendResponse({ ok: false, error: "No active tab found." });
@@ -32,8 +40,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.type === "REPROSNAP_NEW_REPORT") {
-        if (sender.url !== chrome.runtime.getURL("src/popup/popup.html") ||
-            msg.tabId !== tab.id || typeof msg.documentId !== "string" || !msg.documentId) {
+        if (msg.tabId !== tab.id || typeof msg.documentId !== "string" || !msg.documentId) {
           sendResponse({ok:false});
           return;
         }

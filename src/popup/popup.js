@@ -71,7 +71,10 @@ function createChromeAdapter(chrome) {
       });
     },
     newReport: (target) => chrome.runtime.sendMessage({ type: "REPROSNAP_NEW_REPORT", ...target }),
-    openTab: (url) => chrome.tabs.create({ url }),
+    openTab: (url) => {
+      if (!/^https:\/\//i.test(String(url || ""))) return;
+      return chrome.tabs.create({ url });
+    },
   };
 }
 
@@ -275,11 +278,12 @@ export function mountPopup({
       try {
         const res = await fetchImpl("http://127.0.0.1:49210/ingest", {
           method: "POST",
+          ...(typeof AbortSignal?.timeout === "function" ? { signal: AbortSignal.timeout(6000) } : {}),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ snapshot: sanitizeSnapshot(rawSnapshot), note: $("note").value }),
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || "Bridge rejected payload");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) throw new Error(data?.error || "Bridge rejected payload");
         $("sendAgentBtn").textContent = original;
         flashButton($("sendAgentBtn"), "Sent ✓");
         recordExportImpact();
