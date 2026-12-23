@@ -193,7 +193,7 @@ export function installMainWorldHook() {
     if (!target || !["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
     markStartUrl();
     const inputType = (target.type || "").toLowerCase();
-    const fieldHints = `${target.name || ""} ${target.id || ""} ${target.getAttribute?.("autocomplete") || ""} ${target.getAttribute?.("aria-label") || ""}`;
+    const fieldHints = `${target.name || ""} ${target.id || ""} ${target.getAttribute?.("autocomplete") || ""} ${target.getAttribute?.("aria-label") || ""} ${target.getAttribute?.("placeholder") || ""}`;
     const isSecret =
       ["password", "email", "tel", "hidden", "number"].includes(inputType) ||
       SENSITIVE_FIELD_RE.test(fieldHints);

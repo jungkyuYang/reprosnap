@@ -43,6 +43,8 @@ export function createBridgeServer({
   return http.createServer((req, res) => {
     const origin = req.headers?.origin ? String(req.headers.origin) : "";
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Vary", "Origin");
 
@@ -64,13 +66,22 @@ export function createBridgeServer({
       return;
     }
 
-    if (req.method === "GET" && req.url === "/health") {
+    let pathname = "/";
+    try {
+      pathname = new URL(req.url || "/", "http://127.0.0.1").pathname;
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "Invalid request URL" }));
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true, service: "reprosnap-bridge", outDir }));
       return;
     }
 
-    if (req.method === "POST" && req.url === "/ingest") {
+    if (req.method === "POST" && pathname === "/ingest") {
       const chunks = [];
       let totalBytes = 0;
       let tooLarge = false;
@@ -100,7 +111,14 @@ export function createBridgeServer({
         try {
           const body = Buffer.concat(chunks).toString("utf8");
           const parsed = JSON.parse(body || "{}");
-          const snapshot = sanitizeSnapshot(parsed.snapshot || parsed, { includeScreenshot: false });
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            throw new Error("Expected JSON object payload");
+          }
+          const rawSnap = parsed.snapshot !== undefined ? parsed.snapshot : parsed;
+          if (!rawSnap || typeof rawSnap !== "object" || Array.isArray(rawSnap)) {
+            throw new Error("Expected snapshot object payload");
+          }
+          const snapshot = sanitizeSnapshot(rawSnap, { includeScreenshot: false });
           const note = String(parsed.note || "");
           fs.mkdirSync(outDir, { recursive: true });
           const mdPath = path.join(outDir, "bug-context.md");

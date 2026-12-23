@@ -242,7 +242,16 @@ export function sanitizeHarObject(harObj, options = {}) {
       }
       if (Array.isArray(postData.params)) {
         postData.params = postData.params.map((p) => {
-          const pr = redactWithCount(p?.value ?? "", options);
+          const pName = String(p?.name || "");
+          const pVal = String(p?.value ?? "");
+          if (/(?:token|secret|key|auth|password|passwd|session|sid|jwt|csrf|sig|code)/i.test(pName)) {
+            if (pVal && pVal !== "[REDACTED]") {
+              redactedCount += 1;
+              querySecretRedactions += 1;
+            }
+            return { ...p, value: "[REDACTED]" };
+          }
+          const pr = redactWithCount(pVal, options);
           redactedCount += pr.count;
           return { ...p, value: pr.text };
         });

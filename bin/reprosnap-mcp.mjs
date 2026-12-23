@@ -335,14 +335,62 @@ function runStdioServer() {
     }
   };
 
+  const MAX_STDIO_BYTES = 10 * 1024 * 1024;
+  const MAX_HEADER_BYTES = 16 * 1024;
+
+  const findHeaderSeparator = (buf) => {
+    const crlfIdx = buf.indexOf("\r\n\r\n");
+    const lfIdx = buf.indexOf("\n\n");
+    if (crlfIdx !== -1 && (lfIdx === -1 || crlfIdx < lfIdx)) {
+      return { index: crlfIdx, sepLen: 4 };
+    }
+    if (lfIdx !== -1) {
+      return { index: lfIdx, sepLen: 2 };
+    }
+    return null;
+  };
+
   const drainBuffer = () => {
     while (buffer.length > 0) {
-      const asStr = buffer.toString("utf8");
-      const headerMatch = asStr.match(/^Content-Length:\s*(\d+)\r?\n\r?\n/i);
-      if (headerMatch) {
+      const headPreview = buffer.subarray(0, Math.min(buffer.length, 64)).toString("utf8");
+      const looksLikeHeaders = /^(?:Content-Length|Content-Type)\s*:/i.test(headPreview);
+
+      if (looksLikeHeaders) {
         useContentLength = true;
-        const bodyLen = Number(headerMatch[1]);
-        const headerBytes = Buffer.byteLength(headerMatch[0], "utf8");
+        const sep = findHeaderSeparator(buffer);
+        if (!sep) {
+          if (buffer.length > MAX_HEADER_BYTES) {
+            buffer = Buffer.alloc(0);
+            send({
+              jsonrpc: "2.0",
+              id: null,
+              error: { code: -32600, message: "MCP header block exceeds maximum size" },
+            });
+          }
+          return;
+        }
+        const headerBlock = buffer.subarray(0, sep.index).toString("utf8");
+        const lengthMatch = headerBlock.match(/(?:^|\r?\n)Content-Length:\s*(\d+)\s*(?:\r?\n|$)/i);
+        const headerBytes = sep.index + sep.sepLen;
+        if (!lengthMatch) {
+          buffer = buffer.subarray(headerBytes);
+          send({
+            jsonrpc: "2.0",
+            id: null,
+            error: { code: -32600, message: "Missing or invalid Content-Length header" },
+          });
+          continue;
+        }
+        const bodyLen = Number(lengthMatch[1]);
+        if (!Number.isSafeInteger(bodyLen) || bodyLen < 0 || bodyLen > MAX_STDIO_BYTES) {
+          buffer = Buffer.alloc(0);
+          send({
+            jsonrpc: "2.0",
+            id: null,
+            error: { code: -32600, message: "Content-Length exceeds allowed limit" },
+          });
+          return;
+        }
         if (buffer.length < headerBytes + bodyLen) return;
         const bodyStr = buffer.subarray(headerBytes, headerBytes + bodyLen).toString("utf8");
         buffer = buffer.subarray(headerBytes + bodyLen);
@@ -350,13 +398,18 @@ function runStdioServer() {
         continue;
       }
 
-      if (/^Content-Length:/i.test(asStr)) {
-        // Wait for full header separator
+      const nlIdx = buffer.indexOf(0x0a);
+      if (nlIdx === -1) {
+        if (buffer.length > MAX_STDIO_BYTES) {
+          buffer = Buffer.alloc(0);
+          send({
+            jsonrpc: "2.0",
+            id: null,
+            error: { code: -32600, message: "Message exceeds maximum buffer size" },
+          });
+        }
         return;
       }
-
-      const nlIdx = buffer.indexOf(0x0a);
-      if (nlIdx === -1) return;
       const line = buffer.subarray(0, nlIdx).toString("utf8");
       buffer = buffer.subarray(nlIdx + 1);
       dispatchRaw(line);
@@ -364,7 +417,17 @@ function runStdioServer() {
   };
 
   process.stdin.on("data", (chunk) => {
-    buffer = Buffer.concat([buffer, Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, "utf8")]);
+    const nextChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, "utf8");
+    if (buffer.length + nextChunk.length > MAX_STDIO_BYTES + MAX_HEADER_BYTES) {
+      buffer = Buffer.alloc(0);
+      send({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Incoming MCP payload exceeds maximum buffer size" },
+      });
+      return;
+    }
+    buffer = Buffer.concat([buffer, nextChunk]);
     drainBuffer();
   });
   process.stdin.resume();

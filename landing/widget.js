@@ -55,6 +55,15 @@
     return sanitizeWithCount(input).text;
   }
 
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function validateRepo(repo) {
     const clean = String(repo || "").trim();
     if (!clean) return "";
@@ -430,7 +439,7 @@
     </style>
     <button type="button" class="rs-fab" id="rsFab" data-slot="dialog-trigger" aria-haspopup="dialog" aria-controls="rsPanel" aria-expanded="false">
       <span class="rs-dot" aria-hidden="true"></span>
-      <span>${T.trigger}</span>
+      <span>${escapeHtml(T.trigger)}</span>
     </button>
     <section class="rs-panel" id="rsPanel" role="dialog" aria-modal="true" aria-labelledby="rsPanelTitle" data-slot="dialog" data-open="false" data-state="closed">
       <div class="rs-head" data-slot="dialog-header">
@@ -633,7 +642,7 @@
       `<span class="rs-chip">${isKo ? "실패 API" : "Failed API"}: ${bundle.summary.failedRequests}</span>`,
       `<span class="rs-chip">${isKo ? "클릭" : "Clicks"}: ${bundle.summary.clicks}</span>`,
       ...(state.annotations.length ? [`<span class="rs-chip">✏️ ${state.annotations.length}</span>`] : []),
-      ...(bundle.summary.hasPickedElement ? [`<span class="rs-chip">🎯 ${state.pickedElement.selector}</span>`] : []),
+      ...(bundle.summary.hasPickedElement ? [`<span class="rs-chip">🎯 ${escapeHtml(state.pickedElement.selector)}</span>`] : []),
     ].join("");
 
     const issueTitle = `[${state.severity.toUpperCase()} · ${state.category.toUpperCase()}] ${sanitize(document.title || location.pathname).slice(0, 56)}`;

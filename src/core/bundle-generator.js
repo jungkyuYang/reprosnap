@@ -255,8 +255,9 @@ export function generateHtmlReport(rawSnapshot, { userNote = "", annotatedScreen
   const safeNote = sanitizeText(userNote).trim();
   const chain = buildCausalChain(s);
   const spec = generatePlaywrightSpec(s);
-  const safeImg = annotatedScreenshotDataUrl && String(annotatedScreenshotDataUrl).startsWith("data:image/png;base64,")
-    ? annotatedScreenshotDataUrl
+  const rawImg = typeof annotatedScreenshotDataUrl === "string" ? annotatedScreenshotDataUrl.trim() : "";
+  const safeImg = /^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(rawImg)
+    ? rawImg.replace(/\s+/g, "")
     : null;
 
   return `<!doctype html>
