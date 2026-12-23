@@ -166,8 +166,14 @@ export function bindDropdownMenu(details, doc = globalThis.document) {
   });
 }
 
-export function showTopLayerToast(el, message, durationMs = 2600) {
+export function showTopLayerToast(el, message, durationOrOptions = 2600) {
   if (!el) return;
+  const opts =
+    typeof durationOrOptions === "number"
+      ? { durationMs: durationOrOptions }
+      : durationOrOptions || {};
+  const hasUndo = typeof opts.onUndo === "function";
+  const durationMs = Math.max(1200, opts.durationMs ?? (hasUndo ? 5000 : 2600));
   if (!el.getAttribute?.("popover")) el.setAttribute?.("popover", "manual");
   el.setAttribute?.("role", "status");
   el.setAttribute?.("aria-live", "polite");
@@ -176,14 +182,11 @@ export function showTopLayerToast(el, message, durationMs = 2600) {
     el.dataset.open = "true";
     el.dataset.state = "open";
   }
-  el.textContent = String(message);
-  try {
-    if (!el.matches?.(":popover-open")) el.showPopover?.();
-  } catch {
-    /* Fall back gracefully when Popover API is unavailable */
-  }
-  if (el._rsToastTimer) clearTimeout(el._rsToastTimer);
-  el._rsToastTimer = setTimeout(() => {
+  const closeToast = () => {
+    if (el._rsToastTimer) {
+      clearTimeout(el._rsToastTimer);
+      el._rsToastTimer = null;
+    }
     if (el.dataset) {
       el.dataset.open = "false";
       el.dataset.state = "closed";
@@ -191,6 +194,53 @@ export function showTopLayerToast(el, message, durationMs = 2600) {
     try {
       el.hidePopover?.();
     } catch {}
-    el._rsToastTimer = null;
-  }, durationMs);
+  };
+  const scheduleClose = (ms) => {
+    if (el._rsToastTimer) clearTimeout(el._rsToastTimer);
+    el._rsToastTimer = setTimeout(closeToast, ms);
+  };
+  if (!el._rsToastPauseBound && typeof el.addEventListener === "function") {
+    el._rsToastPauseBound = true;
+    el.addEventListener("mouseenter", () => {
+      if (el._rsToastTimer) {
+        clearTimeout(el._rsToastTimer);
+        el._rsToastTimer = null;
+      }
+    });
+    el.addEventListener("focusin", () => {
+      if (el._rsToastTimer) {
+        clearTimeout(el._rsToastTimer);
+        el._rsToastTimer = null;
+      }
+    });
+    el.addEventListener("mouseleave", () => {
+      if (el.dataset?.open === "true") scheduleClose(Math.min(2000, durationMs));
+    });
+    el.addEventListener("focusout", () => {
+      if (el.dataset?.open === "true") scheduleClose(Math.min(2000, durationMs));
+    });
+  }
+  if (hasUndo && typeof el.ownerDocument?.createElement === "function") {
+    el.textContent = "";
+    const msgSpan = el.ownerDocument.createElement("span");
+    msgSpan.textContent = String(message);
+    const undoBtn = el.ownerDocument.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.className = "rs-toast-undo";
+    undoBtn.textContent = opts.undoLabel || "Undo";
+    undoBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation?.();
+      closeToast();
+      opts.onUndo();
+    });
+    el.append?.(msgSpan, undoBtn);
+  } else {
+    el.textContent = String(message);
+  }
+  try {
+    if (!el.matches?.(":popover-open")) el.showPopover?.();
+  } catch {
+    /* Fall back gracefully when Popover API is unavailable */
+  }
+  scheduleClose(durationMs);
 }

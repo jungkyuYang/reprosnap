@@ -16,6 +16,9 @@
     <span id="statePill" class="state-pill" data-slot="badge" aria-live="polite">Reading tab…</span>
   </header>
   <main>
+    <div id="offlineBanner" class="offline-banner" role="status" aria-live="polite" hidden>
+      <span>Offline — local copy, HTML, JSON &amp; Playwright exports still work 100% locally.</span>
+    </div>
     <h1 id="heading">Reading this tab…</h1>
     <p id="pageTitle" hidden></p>
     <p id="hint">Preparing your bug report.</p>
@@ -28,13 +31,16 @@
       <input id="note" data-slot="input" type="text" placeholder="What did you expect to happen?" />
     </div>
     <div class="primary-actions" role="group" aria-label="Primary export actions">
-      <button id="primaryBtn" class="primary" data-slot="button" data-variant="primary" type="button" disabled>Copy bug report</button>
+      <button id="primaryBtn" class="primary" data-slot="button" data-variant="primary" type="button" disabled aria-describedby="hint">Copy bug report</button>
       <div id="coreExports" class="core-exports" hidden>
         <button id="copyPwBtn" class="secondary" data-slot="button" data-variant="secondary" type="button">Copy Playwright (.spec.ts)</button>
         <button id="sendAgentBtn" class="secondary" data-slot="button" data-variant="secondary" type="button">Send to local agent</button>
       </div>
     </div>
-    <p id="status" data-slot="status" role="status" aria-live="polite"></p>
+    <div class="status-row">
+      <p id="status" data-slot="status" role="status" aria-live="polite"></p>
+      <button id="retryStatusBtn" class="status-retry-btn" type="button" hidden>Retry</button>
+    </div>
     <div id="manualCopy" hidden>
       <label for="reportText">Report text for manual copying</label>
       <textarea id="reportText" data-slot="textarea" readonly rows="4" spellcheck="false"></textarea>
@@ -46,7 +52,8 @@
           <button id="copyAgentBtn" class="secondary" type="button" hidden>Copy page details</button>
           <div class="files">
             <span class="opt-group-label">Offline files</span>
-            <label class="check"><input id="incShot" type="checkbox" disabled /> <span>Include screenshot in downloaded files <span class="caution-badge">unredacted</span></span></label>
+            <label class="check"><input id="incShot" type="checkbox" disabled aria-describedby="incShotHint" /> <span>Include screenshot in downloaded files <span class="caution-badge">unredacted</span></span></label>
+            <p id="incShotHint" class="disabled-reason-hint">Screenshot becomes available once tab capture finishes.</p>
             <section id="previewWrap" hidden><canvas id="previewCanvas" aria-label="Screenshot preview"></canvas></section>
             <div class="row">
               <button id="htmlBtn" class="secondary" type="button">Download HTML</button>

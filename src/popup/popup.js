@@ -113,14 +113,25 @@ export function mountPopup({
     void api.setImpactStats(impactStats);
   }
 
-  const setStatus = (msg, tone = "info") => {
+  let retryStatusAction = null;
+
+  const setStatus = (msg, tone = "info", { onRetry = null } = {}) => {
     const el = $("status");
     el.textContent = msg;
+    if (el.setAttribute) el.setAttribute("role", msg && tone === "error" ? "alert" : "status");
     if (el.dataset) {
       if (msg && tone === "error") el.dataset.tone = "error";
       else delete el.dataset.tone;
     }
+    retryStatusAction = typeof onRetry === "function" ? onRetry : null;
+    const retryBtn = $("retryStatusBtn");
+    if (retryBtn) retryBtn.hidden = !retryStatusAction;
   };
+
+  $("retryStatusBtn")?.addEventListener("click", () => {
+    const fn = retryStatusAction;
+    if (fn) fn();
+  });
 
   function setPopupState(state, pillLabel) {
     if (doc.body?.dataset) doc.body.dataset.state = state;
@@ -289,7 +300,9 @@ export function mountPopup({
         recordExportImpact();
         setStatus("Sent to .reprosnap/latest/ (bug-context.md + repro.spec.ts)!");
       } catch {
-        setStatus("Local agent unavailable. Copy the report instead, or start the local bridge.", "error");
+        setStatus("Local agent unavailable. Copy the report instead, or start the local bridge.", "error", {
+          onRetry: () => $("sendAgentBtn")?.click(),
+        });
       }
     })
   );
@@ -433,6 +446,13 @@ export function mountPopup({
 
   async function init() {
     bindDisclosure($("more"));
+    const syncOfflineBanner = () => {
+      const banner = $("offlineBanner");
+      if (banner) banner.hidden = globalThis.navigator?.onLine !== false;
+    };
+    syncOfflineBanner();
+    win?.addEventListener?.("offline", syncOfflineBanner);
+    win?.addEventListener?.("online", syncOfflineBanner);
     const feedbackLink = $("feedbackLink");
     feedbackLink.href = buildFeedbackIssueUrl(feedbackLink.href, api.getVersion());
     const [savedRepo, draftNote, savedStats] = await Promise.all([
@@ -461,7 +481,12 @@ export function mountPopup({
       annotatedDataUrl = null;
       previewPromise = null;
       applyViewModel(deriveCaptureViewModel(res || { ok: false }));
-      if (rawSnapshot?.screenshotDataUrl && $("incShot")) $("incShot").disabled = false;
+      if (rawSnapshot?.screenshotDataUrl && $("incShot")) {
+        $("incShot").disabled = false;
+        if ($("incShotHint")) $("incShotHint").hidden = true;
+      } else if ($("incShotHint")) {
+        $("incShotHint").textContent = "Screenshot unavailable for this page — JSON/HTML report still works without it.";
+      }
     });
   }
 

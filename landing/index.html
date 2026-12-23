@@ -514,6 +514,10 @@
 </head>
 <body>
   <a href="#main" class="skip-link" data-i18n="skip">Skip to main content</a>
+  <div id="rsOfflineBar" class="rs-offline-bar" role="status" aria-live="polite" hidden>
+    <span id="rsOfflineText">Offline — the in-browser HAR sanitizer and simulator still work 100% locally.</span>
+    <button type="button" id="rsOfflineRetry" class="rs-offline-retry">Check connection</button>
+  </div>
   <div class="wrap">
     <header>
       <nav aria-label="Primary navigation">
@@ -2584,6 +2588,26 @@
       document.querySelectorAll('[role="tablist"]').forEach((tl) => bindRovingTabs(tl));
       bindDropdownMenu(document.getElementById("exportMoreMenu"));
       document.querySelectorAll("details:not(#exportMoreMenu)").forEach((d) => bindDisclosure(d));
+
+      // Localized non-blocking Offline Resilience (v2.50.0)
+      const offlineBar = document.getElementById("rsOfflineBar");
+      const offlineText = document.getElementById("rsOfflineText");
+      const offlineRetry = document.getElementById("rsOfflineRetry");
+      const syncOfflineBar = () => {
+        if (!offlineBar) return;
+        const isKo = (document.documentElement.lang || "").toLowerCase().startsWith("ko");
+        if (offlineText) {
+          offlineText.textContent = isKo
+            ? "오프라인 상태입니다 · 브라우저 내 HAR 세정기와 시뮬레이터는 100% 로컬로 계속 동작합니다."
+            : "Offline — the in-browser HAR sanitizer and simulator still work 100% locally.";
+        }
+        if (offlineRetry) offlineRetry.textContent = isKo ? "연결 다시 확인" : "Check connection";
+        offlineBar.hidden = navigator.onLine !== false;
+      };
+      syncOfflineBar();
+      window.addEventListener("offline", syncOfflineBar);
+      window.addEventListener("online", syncOfflineBar);
+      offlineRetry?.addEventListener("click", syncOfflineBar);
     })();
 
     // Privacy-safe UTM forwarding to Chrome Web Store install CTAs (0 analytics calls)
