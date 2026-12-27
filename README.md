@@ -3,14 +3,14 @@
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.6-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
 [![CI](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml/badge.svg)](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml)
 [![Live Landing](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-1e293b?style=for-the-badge)](https://jungkyuyang.github.io/reprosnap/)
-[![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(47.2%20KiB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
+[![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(51.4%20KiB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](./package.json)
 
-**ReproSnap** is a 100% local-first Chrome Manifest V3 extension that captures console errors, failed `fetch`/`XMLHttpRequest` payloads (`4xx`/`5xx`), and sanitized DOM click trails with **$0 AI API token cost**, exporting:
+**ReproSnap** is a 100% local-first Chrome Manifest V3 extension + zero-install browser `.har`/cURL/fetch sanitizer that captures console errors, failed `fetch`/`XMLHttpRequest` payloads (`4xx`/`5xx` + HTTP 200 GraphQL errors), and sanitized DOM click trails with **$0 AI API token cost**, exporting:
 
-1. **AI-Agent-Ready Markdown Bundle** — paste straight into Claude Code, Cursor, or Codex (or send directly to `.reprosnap/latest/` via the local bridge)
-2. **Executable Playwright Reproduction Spec (`.spec.ts`)** — generated deterministically with semantic locators (`getByTestId`, `getByRole`, `getByPlaceholder`)
-3. **Pre-filled GitHub Issue & Offline HTML Report** — Bearer/Basic auth, JWTs, cloud/VCS API keys, OAuth hash tokens, and emails automatically redacted locally
+1. **Zero-Install Browser `.har` / cURL / `fetch()` Sanitizer** — drop Chrome DevTools `.har`/`.log` files (up to 10 MB) or paste raw `cURL`/`fetch()` right in the browser (0 bytes uploaded) to scrub 9 default secret classes + opt-in domain presets (`KR PII`, `Fintech`, `SaaS Webhooks`) + custom domains, and download a **Clean `.har`**
+2. **AI-Agent-Ready Markdown Bundle & Fix Prompt** — paste straight into Claude Code, Cursor, or Codex (or send directly to `.reprosnap/latest/` via the local bridge / stdio MCP server)
+3. **Executable Repro & API Exports** — deterministic **Playwright (`.spec.ts`)**, **Cypress (`.cy.ts`)**, **Postman Collection v2.1 (`.json`)**, **GitHub Actions CI Workflow (`.yml`)**, Safe cURL, and pre-filled GitHub Issue / offline HTML report
 
 ![ReproSnap MV3 Architecture](docs/screenshots/architecture-diagram.png)
 
@@ -44,10 +44,10 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 ## Engineering Highlights (Verified)
 | Dimension | Measured Implementation |
 |---|---|
-| **Release & Live** | Chrome Web Store **`v0.3.6`** live for installation (**47.2 KiB** zip, 0 runtime npm dependencies) |
-| **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of Bearer/Basic auth, JWT, AWS/GitHub/API keys, URL creds & emails |
+| **Release & Live** | Chrome Web Store **`v0.3.6`** live for installation (**51.4 KiB** zip, 0 runtime npm dependencies; `v0.3.7` listing update in review) |
+| **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of 9 default secret patterns (Bearer/Basic, JWT, PEM keys, 15+ API keys, URL/query/JSON secrets, emails) + opt-in presets (`KR PII`, `Fintech`, `SaaS Webhooks`) |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
-| **Automated Verification** | `npm test` **44 / 44 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
+| **Automated Verification** | `npm test` **73 / 73 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
 | **Product Story & ADRs** | [Product Story & Evidence](docs/PRODUCT-STORY-AND-EVIDENCE.md) · [Architecture Decision Records](docs/ARCHITECTURE-DECISIONS.md) |
 
 ## Zero-Install Client Bug Widget (`widget.js` · Marker.io Alternative)
