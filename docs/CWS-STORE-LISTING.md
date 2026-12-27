@@ -36,7 +36,7 @@ KEY CAPABILITIES
    - Downloads a scrubbed clean .har file with an itemized Zero-Leak audit log.
 
 3. Automatic Local Secret & PII Redaction:
-   - Strips Bearer/Basic auth, Cookie/Set-Cookie headers, JWTs, cloud/AI keys (OpenAI, Anthropic, GitHub, AWS, Google, Slack), OAuth query/hash tokens, and emails locally.
+   - Strips Bearer/Basic auth, Cookie/Set-Cookie headers, JWTs, cloud and AI provider API keys, OAuth query/hash tokens, and emails locally.
    - Optional opt-in presets for KR PII, Fintech, and SaaS webhook patterns.
 
 4. Multi-Framework Deterministic Exports ($0 AI Tokens):
