@@ -1,6 +1,6 @@
 # ReproSnap — One-Click Bug Capture to AI Agent & Playwright Repro
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.6-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.3.7-0f766e?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
 [![CI](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml/badge.svg)](https://github.com/jungkyuYang/reprosnap/actions/workflows/ci.yml)
 [![Live Landing](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-1e293b?style=for-the-badge)](https://jungkyuyang.github.io/reprosnap/)
 [![Zero Dependencies](https://img.shields.io/badge/Runtime%20Deps-0%20(51.4%20KiB%20CWS%20Zip)-2563eb?style=for-the-badge)](./package.json)
@@ -16,7 +16,7 @@
 
 ## Try & Install (1-Click)
 - **Try First (Zero Install · 10 Seconds)**: [Interactive 2-Click Checkout 500 Bug Simulator](https://jungkyuyang.github.io/reprosnap/#demo) — see local secret redaction + ~200-token Markdown + Playwright `.spec.ts` right in your browser
-- **Chrome Web Store (Recommended)**: [Install ReproSnap v0.3.6 from Chrome Web Store](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
+- **Chrome Web Store (Recommended)**: [Install ReproSnap v0.3.7 from Chrome Web Store](https://chromewebstore.google.com/detail/reprosnap/elponamamiancmkbkmbaobllfbhmjccp)
 - **MV3 Architecture Deep Dive**: [How to Turn Any Browser Bug into a Runnable Playwright Test and AI Debug Context](https://trendsbehind.blogspot.com/2026/12/how-to-turn-any-browser-bug-into.html)
 - **Local Unpacked (Development)**:
   1. Clone this repository (`git clone https://github.com/jungkyuYang/reprosnap.git`)
@@ -24,7 +24,7 @@
   3. Click **Load unpacked** and select the cloned repository directory
 
 ## Capture your first report
-- **Already hit a failed API call?** Open ReproSnap on the tab — `v0.3.6` uses browser-standard `PerformanceResourceTiming` (**Retroactive Rewind**) to recover recent failed `4xx`/`5xx` requests without `<all_urls>`.
+- **Already hit a failed API call?** Open ReproSnap on the tab — `v0.3.7` uses browser-standard `PerformanceResourceTiming` (**Retroactive Rewind**) to recover recent failed `4xx`/`5xx` requests without `<all_urls>`.
 - **Capturing click trails & console errors too:** Open ReproSnap on the page, return to the page and repeat the failing step, then reopen ReproSnap and choose **Copy bug report** (or **Playwright `.spec.ts`**). Honest limit: a full page reload starts a new tab session. Downloadable HTML/JSON reports, GitHub/Linear drafts, and the optional local bridge are under **More report options**.
 
 To report another problem on the same page, choose **Start next report** after copying. This clears the recorded steps and errors for that page and returns you to it. If automatic copying is unavailable, ReproSnap selects the report text for you to copy with Ctrl+C or ⌘C.
@@ -44,7 +44,7 @@ Use **ReproSnap feedback on GitHub** at the bottom of the popup. The public issu
 ## Engineering Highlights (Verified)
 | Dimension | Measured Implementation |
 |---|---|
-| **Release & Live** | Chrome Web Store **`v0.3.6`** live for installation (**51.4 KiB** zip, 0 runtime npm dependencies; `v0.3.7` listing update in review) |
+| **Release & Live** | Chrome Web Store **`v0.3.7`** live for installation (**51.4 KiB** zip, 0 runtime npm dependencies; `v0.3.7` listing update in review) |
 | **Security & Privacy** | Minimal MV3 permissions (`activeTab`, `scripting`, `storage`, no `<all_urls>`); local redaction of 9 default secret patterns (Bearer/Basic, JWT, PEM keys, 15+ API keys, URL/query/JSON secrets, emails) + opt-in presets (`KR PII`, `Fintech`, `SaaS Webhooks`) |
 | **Local Bridge Boundary** | Binds exclusively to `127.0.0.1`, enforces `chrome-extension://` / loopback Origin guard (`403`), `2 MiB` payload cap (`413`), and `nosniff` / `no-store` headers |
 | **Automated Verification** | `npm test` **73 / 73 PASS** (`node:test`) · Populated Benchmark **p50 0.129ms / p95 0.275ms** (`0` secret leaks) · GitHub Actions CI |
@@ -81,5 +81,5 @@ npx -y --package=github:jungkyuYang/reprosnap reprosnap-bridge
 ## Run Automated Tests & Package for CWS
 ```bash
 npm test      # Automated tests: popup flow, reset isolation, redaction, exports, MV3 manifest, bridge security, MCP server, widget.js, Pages sync & CTA guards
-npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.6.zip
+npm run pack  # Chrome Web Store zip -> dist/reprosnap-v0.3.7.zip
 ```

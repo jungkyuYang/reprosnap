@@ -13,7 +13,7 @@ import { REDACTION_PATTERNS, sanitizeText } from "../src/core/sanitizer.js";
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SERVER_INFO = Object.freeze({
   name: "reprosnap-mcp",
-  version: "0.3.6",
+  version: "0.3.7",
 });
 
 export const MCP_TOOLS = Object.freeze([

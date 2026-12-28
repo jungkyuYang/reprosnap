@@ -648,7 +648,7 @@ function buildAiFixPrompt({ format, detectedMethod, detectedStatus, detectedUrl,
   return lines.join("\n");
 }
 
-export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0, presets = [], customTerms = [] } = {}) {
+export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, presets = [], customTerms = [] } = {}) {
   const redactOpts = { presets, customTerms };
   const inputStr = String(rawInput || "");
   const trimmed = inputStr.trim();

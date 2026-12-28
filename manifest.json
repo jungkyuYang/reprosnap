@@ -3,7 +3,7 @@
   "default_locale": "en",
   "name": "__MSG_appName__",
   "short_name": "__MSG_shortName__",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "__MSG_appDesc__",
   "icons": {
     "16": "assets/icon-16.png",
