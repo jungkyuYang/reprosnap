@@ -964,7 +964,8 @@
       parseCurlCommand as coreParseCurlCommand,
       parseFetchSnippet as coreParseFetchSnippet,
       redactWithCount as coreRedactWithCount,
-      sanitizeHarObject as coreSanitizeHarObject
+      sanitizeHarObject as coreSanitizeHarObject,
+      scrubCurlAndHeaderText
     } from "./core/log-converter.js";
 
     const I18N = {
@@ -1565,7 +1566,8 @@
 
       const isCurl = /^\s*curl\b/im.test(trimmed);
       const fetchParsed = !isCurl ? parseFetchSnippet(inputStr) : null;
-      const cleaned = redactWithCount(inputStr);
+      const headerScrubbed = scrubCurlAndHeaderText(inputStr);
+      const cleaned = redactWithCount(headerScrubbed.text);
       const safe = cleaned.text.trim();
       const lines = safe.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const curlParsed = isCurl ? parseCurlCommand(inputStr) : null;
@@ -1579,8 +1581,13 @@
       const detectedUrl = reqParsed ? reqParsed.url : (urlMatch ? urlMatch[0] : "https://app.example.com/");
       const detectedMethod = reqParsed ? reqParsed.method : (methodMatch ? methodMatch[1].toUpperCase() : "POST");
       const detectedStatus = statusMatch ? Number(statusMatch[1]) : 500;
-      const totalRedacted = Math.max(cleaned.count, reqParsed?.redactedCount || 0);
-      const redactionBreakdown = computeRedactionBreakdown(safe, fetchParsed?.redactionMeta || {});
+      const totalRedacted = Math.max(cleaned.count + headerScrubbed.count, reqParsed?.redactedCount || 0);
+      const mergedMeta = {
+        authHeaders: Math.max(headerScrubbed.authHeaders, reqParsed?.redactionMeta?.authHeaders || 0),
+        cookies: Math.max(headerScrubbed.cookies, reqParsed?.redactionMeta?.cookies || 0),
+        querySecrets: reqParsed?.redactionMeta?.querySecrets || 0,
+      };
+      const redactionBreakdown = computeRedactionBreakdown(safe, mergedMeta);
       const bodySnippet = lines.slice(0, 12).join("\n").slice(0, 1200);
 
       const md = [

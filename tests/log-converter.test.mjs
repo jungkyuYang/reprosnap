@@ -157,6 +157,7 @@ test("landing/index.html wires local HAR dropzone, sample button, AI Fix Prompt 
   assert.match(html, /function sanitizeHarObject\(/);
   assert.match(html, /function parseCurlCommand\(/);
   assert.match(html, /function parseFetchSnippet\(/);
+  assert.match(html, /scrubCurlAndHeaderText\s*\(\s*inputStr\s*\)/, "landing parsePastedLog must call scrubCurlAndHeaderText so web demo never leaks cURL -b/--cookie or sensitive -H headers");
   assert.match(html, /id="harEntrySelect"[^>]*aria-label=/);
 });
 
