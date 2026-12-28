@@ -105,9 +105,45 @@ test("parseCurlCommand & convertRawInput extract safe headers and redacted JSON 
   assert.equal(out.format, "curl");
   assert.equal(out.sanitizedHarJson, null);
   assert.ok(!out.md.includes("secret_bearer_token_999"));
+  assert.ok(!out.md.includes("raw_cookie_val"), "Markdown excerpt must scrub -H Cookie values");
   assert.ok(!out.pw.includes("raw_cookie_val"));
   assert.match(out.pw, /"plan": "pro"/);
   assert.match(out.prompt, /POST 500/);
+});
+
+test("parseCurlCommand & convertRawInput scrub Chrome DevTools -b/--cookie, -u/--user, -H x-csrf-token/x-api-key, and Windows cmd ^\" cURL", () => {
+  const chromeDevToolsCurl = [
+    `curl 'https://staging.acme.internal/api/orders' \\`,
+    `  -H 'accept: application/json' \\`,
+    `  -H 'content-type: application/json' \\`,
+    `  -H 'x-csrf-token: csrf_staging_secret_777' \\`,
+    `  -H 'x-api-key: internal_custom_key_abc' \\`,
+    `  -b 'session_id=SUPER_SECRET_COOKIE_XYZ; _sid=998877' \\`,
+    `  -u 'staging_admin:TopSecretPass!' \\`,
+    `  --data-raw '{"sku":"plan-pro","email":"qa@acme.internal"}'`
+  ].join("\n");
+
+  const out = convertRawInput(chromeDevToolsCurl);
+  assert.equal(out.format, "curl");
+  for (const leak of ["SUPER_SECRET_COOKIE_XYZ", "998877", "csrf_staging_secret_777", "internal_custom_key_abc", "TopSecretPass!", "qa@acme.internal"]) {
+    assert.ok(!out.md.includes(leak), `out.md leaked ${leak}`);
+    assert.ok(!out.pw.includes(leak), `out.pw leaked ${leak}`);
+    assert.ok(!out.prompt.includes(leak), `out.prompt leaked ${leak}`);
+  }
+  assert.ok(out.redactionBreakdown.cookies >= 1, `expected cookies >= 1, got ${out.redactionBreakdown.cookies}`);
+  assert.ok(out.redactionBreakdown.authHeaders >= 3, `expected authHeaders >= 3, got ${out.redactionBreakdown.authHeaders}`);
+  assert.match(out.pw, /"sku": "plan-pro"/);
+
+  // Windows Chrome DevTools "Copy as cURL (cmd)" format
+  const winCmdCurl = [
+    `curl ^"https://staging.acme.internal/api/me^" ^`,
+    `  -H ^"Cookie: win_sid=WIN_COOKIE_LEAK_42^" ^`,
+    `  -b ^"extra_cookie=WIN_B_LEAK_99^"`
+  ].join("\n");
+  const winOut = convertRawInput(winCmdCurl);
+  assert.ok(!winOut.md.includes("WIN_COOKIE_LEAK_42"), "Windows cmd -H Cookie leaked");
+  assert.ok(!winOut.md.includes("WIN_B_LEAK_99"), "Windows cmd -b cookie leaked");
+  assert.ok(winOut.redactionBreakdown.cookies >= 2);
 });
 
 test("landing/index.html wires local HAR dropzone, sample button, AI Fix Prompt tab, and local file downloads", () => {

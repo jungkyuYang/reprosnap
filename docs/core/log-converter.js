@@ -4,7 +4,69 @@
  */
 import { DOMAIN_REDACTION_PRESETS, REDACTION_PATTERNS } from "./sanitizer.js";
 
-const SENSITIVE_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-csrf-token|x-xsrf-token|x-session-token|x-amz-security-token)$/i;
+const SENSITIVE_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-refresh-token|x-csrf-token|x-xsrf-token|x-session-token|x-amz-security-token)$/i;
+
+export function scrubCurlAndHeaderText(rawText) {
+  let out = String(rawText ?? "");
+  let cookies = 0;
+  let authHeaders = 0;
+
+  // 1) Chrome DevTools "Copy as cURL (bash/cmd)" cookie flags: -b '...' / --cookie "..." / -b $'...' / -b ^"..."
+  out = out.replace(
+    /((?:^|[\s\\^])(?:-b|--cookie)\s+)(?:(\$'|\^"|['"])((?:\\.|[^'"])*?)\2|([^\s\\^]+))/gim,
+    (full, prefix, quote, quotedVal, bareVal) => {
+      const val = quote ? quotedVal : bareVal;
+      if (!val || val === "[REDACTED]") return full;
+      cookies += 1;
+      const q = quote || "'";
+      const closeQ = quote === "$'" ? "'" : quote === '^"' ? '^"' : q;
+      return `${prefix}${q}[REDACTED]${closeQ}`;
+    }
+  );
+
+  // 2) cURL basic/digest auth flags: -u 'user:pass' / --user "user:pass" / -u user:pass
+  out = out.replace(
+    /((?:^|[\s\\^])(?:-u|--user)\s+)(?:(\$'|\^"|['"])((?:\\.|[^'"])*?)\2|([^\s\\^]+))/gim,
+    (full, prefix, quote, quotedVal, bareVal) => {
+      const val = quote ? quotedVal : bareVal;
+      if (!val || val === "[REDACTED]") return full;
+      authHeaders += 1;
+      const q = quote || "'";
+      const closeQ = quote === "$'" ? "'" : quote === '^"' ? '^"' : q;
+      return `${prefix}${q}[REDACTED]${closeQ}`;
+    }
+  );
+
+  // 3) cURL -H / --header flags carrying Cookie, Authorization, X-CSRF-Token, X-API-Key, etc.
+  out = out.replace(
+    /((?:^|[\s\\^])(?:-H|--header)\s+)(\$'|\^"|['"])([^:'"\r\n]+?)\s*:\s*((?:\\.|[^'"])*?)\2/gim,
+    (full, prefix, quote, headerName, headerVal) => {
+      const name = String(headerName || "").trim();
+      const val = String(headerVal || "").trim();
+      if (!SENSITIVE_HEADER_RE.test(name) || !val || val === "[REDACTED]") return full;
+      if (/^(?:cookie|set-cookie)$/i.test(name)) cookies += 1;
+      else authHeaders += 1;
+      const closeQ = quote === "$'" ? "'" : quote === '^"' ? '^"' : quote;
+      return `${prefix}${quote}${name}: [REDACTED]${closeQ}`;
+    }
+  );
+
+  // 4) Standalone HTTP header lines pasted directly (e.g. DevTools raw request headers)
+  out = out.replace(
+    /^([ \t]*(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-refresh-token|x-csrf-token|x-xsrf-token|x-session-token|x-amz-security-token)\s*:\s*)(.+)$/gim,
+    (full, prefix, val) => {
+      const trimmedVal = String(val || "").trim();
+      if (!trimmedVal || trimmedVal === "[REDACTED]" || /^Bearer\s+\[REDACTED\]$/i.test(trimmedVal) || /^Basic\s+\[REDACTED\]$/i.test(trimmedVal)) {
+        return full;
+      }
+      if (/^\s*(?:cookie|set-cookie)\s*:/i.test(prefix)) cookies += 1;
+      else authHeaders += 1;
+      return `${prefix}[REDACTED]`;
+    }
+  );
+
+  return { text: out, count: cookies + authHeaders, cookies, authHeaders };
+}
 
 function escapeRegExpStr(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -412,8 +474,14 @@ export function parseFetchSnippet(rawInput, options = {}) {
 
 export function parseCurlCommand(rawInput, options = {}) {
   const src = String(rawInput || "");
-  const normalized = src.replace(/\\\r?\n/g, " ");
+  // Normalize bash line continuations (`\` + newline) and Windows cmd (`^` + newline / `^"`)
+  const normalized = src
+    .replace(/\\\r?\n/g, " ")
+    .replace(/\^\r?\n/g, " ")
+    .replace(/\^"/g, '"');
   let extraRedactions = 0;
+  let authHeaderRedactions = 0;
+  let cookieRedactions = 0;
 
   const urlMatch = normalized.match(/['"]?(https?:\/\/[^\s'"]+)['"]?/i);
   const rawUrl = urlMatch ? urlMatch[1] : "https://app.example.com/";
@@ -421,8 +489,8 @@ export function parseCurlCommand(rawInput, options = {}) {
   extraRedactions += urlRes.count;
 
   const explicitMethod = normalized.match(/(?:-X|--request)\s+['"]?([A-Z]+)['"]?/i);
-  const dataMatch = normalized.match(/(?:-d|--data|--data-raw|--data-binary)\s+(?:'([^']*)'|"((?:\\"|[^"])*)"|(\S+))/);
-  const rawBody = dataMatch ? (dataMatch[1] ?? dataMatch[2]?.replace(/\\"/g, '"') ?? dataMatch[3] ?? "") : "";
+  const dataMatch = normalized.match(/(?:-d|--data|--data-raw|--data-binary)\s+(?:\$'([^']*)'|'([^']*)'|"((?:\\"|[^"])*)"|(\S+))/);
+  const rawBody = dataMatch ? (dataMatch[1] ?? dataMatch[2] ?? dataMatch[3]?.replace(/\\"/g, '"') ?? dataMatch[4] ?? "") : "";
   const bodyRes = redactWithCount(rawBody, options);
   extraRedactions += bodyRes.count;
 
@@ -434,16 +502,20 @@ export function parseCurlCommand(rawInput, options = {}) {
 
   const headers = {};
   const redactedHeaders = [];
-  const headerRe = /(?:-H|--header)\s+(?:'([^']*)'|"((?:\\"|[^"])*)")/gi;
+  const headerRe = /(?:-H|--header)\s+(?:\$'([^']*)'|'([^']*)'|"((?:\\"|[^"])*)")/gi;
   let hm;
   while ((hm = headerRe.exec(normalized)) !== null) {
-    const pair = hm[1] ?? hm[2] ?? "";
+    const pair = hm[1] ?? hm[2] ?? hm[3] ?? "";
     const colon = pair.indexOf(":");
     if (colon <= 0) continue;
     const name = pair.slice(0, colon).trim();
     const val = pair.slice(colon + 1).trim();
     if (SENSITIVE_HEADER_RE.test(name)) {
-      if (val && val !== "[REDACTED]") extraRedactions += 1;
+      if (val && val !== "[REDACTED]") {
+        extraRedactions += 1;
+        if (/^(?:cookie|set-cookie)$/i.test(name)) cookieRedactions += 1;
+        else authHeaderRedactions += 1;
+      }
       redactedHeaders.push(`${name}: [REDACTED]`);
     } else {
       const vr = redactWithCount(val, options);
@@ -456,13 +528,42 @@ export function parseCurlCommand(rawInput, options = {}) {
     }
   }
 
+  // Count Chrome DevTools `-b` / `--cookie` flags (never passed through to safe Playwright headers)
+  const cookieFlagRe = /(?:^|\s)(?:-b|--cookie)\s+(?:\$'([^']*)'|'([^']*)'|"((?:\\"|[^"])*)"|(\S+))/gi;
+  let cm;
+  while ((cm = cookieFlagRe.exec(normalized)) !== null) {
+    const cVal = cm[1] ?? cm[2] ?? cm[3] ?? cm[4] ?? "";
+    if (cVal && cVal !== "[REDACTED]") {
+      extraRedactions += 1;
+      cookieRedactions += 1;
+      redactedHeaders.push("Cookie: [REDACTED]");
+    }
+  }
+
+  // Count `-u` / `--user` credentials
+  const userFlagRe = /(?:^|\s)(?:-u|--user)\s+(?:\$'([^']*)'|'([^']*)'|"((?:\\"|[^"])*)"|(\S+))/gi;
+  let um;
+  while ((um = userFlagRe.exec(normalized)) !== null) {
+    const uVal = um[1] ?? um[2] ?? um[3] ?? um[4] ?? "";
+    if (uVal && uVal !== "[REDACTED]") {
+      extraRedactions += 1;
+      authHeaderRedactions += 1;
+      redactedHeaders.push("Authorization: [REDACTED]");
+    }
+  }
+
   return {
     method,
     url: urlRes.text,
     headers,
     redactedHeaders,
     body: bodyRes.text,
-    redactedCount: extraRedactions
+    redactedCount: extraRedactions,
+    redactionMeta: {
+      authHeaders: authHeaderRedactions,
+      cookies: cookieRedactions,
+      querySecrets: 0,
+    },
   };
 }
 
@@ -654,7 +755,8 @@ export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0, p
   // 2) cURL, Chrome DevTools "Copy as fetch", or raw console log
   const isCurl = /^\s*curl\b/im.test(trimmed);
   const fetchParsed = !isCurl ? parseFetchSnippet(inputStr, redactOpts) : null;
-  const cleaned = redactWithCount(inputStr, redactOpts);
+  const headerScrubbed = scrubCurlAndHeaderText(inputStr);
+  const cleaned = redactWithCount(headerScrubbed.text, redactOpts);
   const safe = cleaned.text.trim();
   const lines = safe.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const curlParsed = isCurl ? parseCurlCommand(inputStr, redactOpts) : null;
@@ -671,8 +773,13 @@ export function convertRawInput(rawInput, { version = "0.3.6", focusIndex = 0, p
   const detectedUrl = reqParsed ? reqParsed.url : (urlMatch ? urlMatch[0] : "https://app.example.com/");
   const detectedMethod = reqParsed ? reqParsed.method : (methodMatch ? methodMatch[1].toUpperCase() : "POST");
   const detectedStatus = statusMatch ? Number(statusMatch[1]) : 500;
-  const totalRedacted = Math.max(cleaned.count, reqParsed?.redactedCount || 0);
-  const redactionBreakdown = computeRedactionBreakdown(safe, fetchParsed?.redactionMeta || {});
+  const totalRedacted = Math.max(cleaned.count + headerScrubbed.count, reqParsed?.redactedCount || 0);
+  const mergedMeta = {
+    authHeaders: Math.max(headerScrubbed.authHeaders, reqParsed?.redactionMeta?.authHeaders || 0),
+    cookies: Math.max(headerScrubbed.cookies, reqParsed?.redactionMeta?.cookies || 0),
+    querySecrets: reqParsed?.redactionMeta?.querySecrets || 0,
+  };
+  const redactionBreakdown = computeRedactionBreakdown(safe, mergedMeta);
   const bodySnippet = lines.slice(0, 12).join("\n").slice(0, 1200);
 
   const formatLabel = isCurl ? "cURL" : fetchParsed ? "Copy-as-Fetch" : "Paste";
