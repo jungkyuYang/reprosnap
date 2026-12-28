@@ -106,6 +106,7 @@ test("parseCurlCommand & convertRawInput extract safe headers and redacted JSON 
   assert.equal(out.sanitizedHarJson, null);
   assert.ok(!out.md.includes("secret_bearer_token_999"));
   assert.ok(!out.md.includes("raw_cookie_val"), "Markdown excerpt must scrub -H Cookie values");
+  assert.ok(out.md.includes("https://api.acme.dev/v1/pay?token=[REDACTED]'"), "query secret redaction must preserve closing quote in cURL");
   assert.ok(!out.pw.includes("raw_cookie_val"));
   assert.match(out.pw, /"plan": "pro"/);
   assert.match(out.prompt, /POST 500/);
