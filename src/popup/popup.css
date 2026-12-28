@@ -62,7 +62,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { width: 380px; margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+body {
+  width: 380px; margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
 header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
 .brand img { display: block; border-radius: 6px; }
