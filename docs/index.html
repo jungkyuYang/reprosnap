@@ -383,6 +383,30 @@
       font-size:12.5px; min-width:0; max-width:100%; overflow:hidden;
     }
     .har-entry-wrap label { font-weight:700; color:var(--muted); }
+    .har-filter-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .har-filter-input {
+      display:block; width:100%; max-width:100%; min-width:0; min-height:38px;
+      padding:6px 10px; border-radius:8px; border:1px solid var(--border-strong);
+      background:var(--card); color:var(--text); font-family:inherit; font-size:13px;
+    }
+    .audit-diff-wrap {
+      display:grid; gap:6px; padding:8px 10px; border-radius:8px;
+      background:var(--card); border:1px solid var(--border); font-size:11.5px;
+    }
+    .audit-diff-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .audit-diff-head strong { color:var(--text); font-size:12px; }
+    .audit-diff-meta { color:var(--muted); font-size:11px; }
+    .audit-diff-list { display:grid; gap:4px; max-height:172px; overflow:auto; }
+    .audit-diff-row {
+      display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+      padding:4px 7px; border-radius:6px; background:var(--card-alt); border:1px solid var(--border);
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11px;
+    }
+    .audit-diff-loc { color:var(--muted); font-weight:600; overflow-wrap:anywhere; }
+    .audit-diff-pair { display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap; }
+    .audit-diff-before { color:var(--muted); text-decoration:line-through; }
+    html { scroll-padding-top:84px; }
+    .demo, .tabs-bar, .tab { scroll-margin-top:76px; }
     .har-entry-select {
       display:block; width:100%; max-width:100%; min-width:0; min-height:42px;
       padding:6px 10px; border-radius:8px; border:1px solid var(--border-strong);
@@ -468,7 +492,7 @@
       .metric strong { font-size:15.5px; }
       .metric span { font-size:11px; }
       .b2b-controls { grid-template-columns:minmax(0,1fr); }
-      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select, #harEntrySelect { font-size:16px; }
+      .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select, #harEntrySelect, #harFilterInput { font-size:16px; }
       .mode-switch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:100%; }
       .tabs-bar { flex-direction:column; align-items:stretch; }
       .tabs { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; width:100%; }
@@ -572,7 +596,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">86/86 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">90/90 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -682,15 +706,25 @@
                   </div>
                   <div id="simShieldChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
                 </div>
+                <div id="simAuditDiffWrap" class="audit-diff-wrap hidden">
+                  <div class="audit-diff-head">
+                    <strong id="simAuditDiffTitle" data-i18n="auditDiffTitle">Before → After Audit Proof (raw secrets never echoed)</strong>
+                    <span id="simAuditDiffMeta" class="audit-diff-meta"></span>
+                  </div>
+                  <div id="simAuditDiffList" class="audit-diff-list"></div>
+                </div>
               </div>
             </details>
             <div id="harEntryWrap" class="har-entry-wrap hidden">
-              <label for="harEntrySelect" id="harEntryLabel">Failing Request:</label>
+              <div class="har-filter-row">
+                <label for="harEntrySelect" id="harEntryLabel">Failing Request:</label>
+                <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
+                  <input type="checkbox" id="harShowAllToggle" />
+                  <span data-i18n="harShowAllLabel">All requests</span>
+                </label>
+              </div>
+              <input id="harFilterInput" type="search" class="har-filter-input" aria-label="Filter HAR requests by URL, method, or status" placeholder="Filter URL, method, or status (e.g. POST, 502, graphql)..." spellcheck="false" />
               <select id="harEntrySelect" class="har-entry-select" aria-label="Select HAR request"></select>
-              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
-                <input type="checkbox" id="harShowAllToggle" />
-                <span data-i18n="harShowAllLabel">All requests</span>
-              </label>
             </div>
             <div class="code-frame">
               <div class="code-frame-bar">
@@ -973,6 +1007,8 @@
       buildSafeFetchSnippet,
       computeRedactionBreakdown,
       detectGraphqlOrRpcError,
+      extractRedactionAuditRows,
+      filterHarEntries,
       parseCurlCommand as coreParseCurlCommand,
       parseFetchSnippet as coreParseFetchSnippet,
       redactWithCount as coreRedactWithCount,
@@ -997,7 +1033,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "86/86 PASS",
+        m3Val: "90/90 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -1025,7 +1061,8 @@
         tabPrompt: "AI Fix Prompt",
         copyBtn: "2. Copy Output",
         exportMoreBtn: "More ▾",
-        shieldSummary: "🛡️ Zero-Leak Shield & Token Savings Details",
+        shieldSummary: "🛡️ Zero-Leak Shield, Audit Diff & Token Savings",
+        auditDiffTitle: "Before → After Audit Proof (raw secrets never echoed)",
         ddCompare: "vs Jam / Marker",
         ddB2b: "1-Line Widget & MCP",
         ddPricing: "ROI & Pricing",
@@ -1164,7 +1201,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "86/86 통과",
+        m3Val: "90/90 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1192,7 +1229,8 @@
         tabPrompt: "AI 수정 프롬프트",
         copyBtn: "2. 결과 복사",
         exportMoreBtn: "더 내보내기 ▾",
-        shieldSummary: "🛡️ Zero-Leak 마스킹 · 토큰 절감 상세 보기",
+        shieldSummary: "🛡️ Zero-Leak 마스킹 · 전/후 대조 · 토큰 절감 보기",
+        auditDiffTitle: "마스킹 전 → 후 감사 대조 (원문 시크릿 미노출)",
         ddCompare: "Jam·Marker 비교",
         ddB2b: "1줄 위젯 · MCP",
         ddPricing: "요금 · ROI 계산기",
@@ -1516,6 +1554,7 @@
     let lastSanitizedHarJson = null;
     let selectedHarFocusIndex = 0;
     let harShowAllEntries = false;
+    let harFilterQuery = "";
 
     function parsePastedLog(rawInput) {
       const inputStr = String(rawInput || "");
@@ -1527,7 +1566,10 @@
           if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
             const harRes = sanitizeHarObject(parsed);
             const allEntries = Array.isArray(harRes.allEntries) ? harRes.allEntries : harRes.focusEntries;
-            const selectableEntries = harShowAllEntries && allEntries.length ? allEntries : harRes.focusEntries;
+            const baseEntries = harShowAllEntries && allEntries.length ? allEntries : harRes.focusEntries;
+            const filteredEntries = filterHarEntries(baseEntries, harFilterQuery);
+            const harFilterNoMatch = Boolean(harFilterQuery.trim()) && filteredEntries.length === 0;
+            const selectableEntries = filteredEntries.length ? filteredEntries : baseEntries;
             const safeIdx = selectedHarFocusIndex >= 0 && selectedHarFocusIndex < selectableEntries.length ? selectedHarFocusIndex : 0;
             selectedHarFocusIndex = safeIdx;
             const primary = selectableEntries[safeIdx] || { method: "GET", url: "https://app.example.com/", status: 500, timeMs: 0, headers: {}, requestBody: "", responseBody: "", graphqlError: null };
@@ -1608,7 +1650,10 @@
               redactionBreakdown,
               focusEntries: selectableEntries,
               allEntries,
+              harFilterNoMatch,
+              harBaseCount: baseEntries.length,
               focusIndex: safeIdx,
+              audit: extractRedactionAuditRows(inputStr, activeOpts),
               rawLen: inputStr.length,
               detectedMethod: primary.method,
               detectedStatus: statusTag,
@@ -1728,6 +1773,7 @@
         redactionBreakdown,
         focusEntries: [],
         allEntries: [],
+        audit: extractRedactionAuditRows(inputStr, activeOpts),
         rawLen: inputStr.length,
         detectedMethod,
         detectedStatus,
@@ -1840,6 +1886,7 @@
         prompt,
         sanitizedHarJson: null,
         redactedCount,
+        audit: extractRedactionAuditRows(`${rawUrl}\n${rawErr}\n${rawResp}`, getRedactOptions()),
         rawLen: 0,
         detectedMethod: "POST",
         detectedStatus: 500,
@@ -1941,6 +1988,30 @@
           .join("");
       }
 
+      const auditWrap = document.getElementById("simAuditDiffWrap");
+      const auditMeta = document.getElementById("simAuditDiffMeta");
+      const auditList = document.getElementById("simAuditDiffList");
+      if (auditWrap && auditList) {
+        const audit = out.audit || { totalMatches: 0, rows: [] };
+        const hasRows = Array.isArray(audit.rows) && audit.rows.length > 0;
+        auditWrap.classList.toggle("hidden", !hasRows);
+        if (hasRows) {
+          const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          if (auditMeta) {
+            const extra = audit.totalMatches > audit.rows.length
+              ? (lang === "ko" ? ` (총 ${audit.totalMatches}건 중 ${audit.rows.length}건 표시)` : ` (showing ${audit.rows.length} of ${audit.totalMatches})`)
+              : (lang === "ko" ? ` (${audit.totalMatches}건 검증됨)` : ` (${audit.totalMatches} verified)`);
+            auditMeta.textContent = extra.trim();
+          }
+          auditList.innerHTML = audit.rows
+            .map(
+              (r) =>
+                `<div class="audit-diff-row"><span class="audit-diff-loc">${escHtml(r.location)}</span><span class="audit-diff-pair"><span class="audit-diff-before">${escHtml(r.beforePreview)}</span><span aria-hidden="true">→</span><mark class="tok-redacted">${escHtml(r.afterToken)}</mark></span></div>`
+            )
+            .join("");
+        }
+      }
+
       const harWrap = document.getElementById("harEntryWrap");
       const harSelect = document.getElementById("harEntrySelect");
       const harLabel = document.getElementById("harEntryLabel");
@@ -1948,13 +2019,19 @@
       if (harWrap && harSelect) {
         const entries = Array.isArray(out.focusEntries) ? out.focusEntries : [];
         const allEntries = Array.isArray(out.allEntries) ? out.allEntries : entries;
-        const showMulti = out.format === "har" && (entries.length > 1 || allEntries.length > 1);
+        const showMulti = out.format === "har" && (entries.length > 1 || allEntries.length > 1 || Boolean(harFilterQuery.trim()));
         harWrap.classList.toggle("hidden", !showMulti);
         if (harShowAllEl) harShowAllEl.checked = harShowAllEntries;
         if (harLabel) {
-          harLabel.textContent = harShowAllEntries
-            ? (lang === "ko" ? `전체 요청 선택 (${entries.length}건):` : `All Requests (${entries.length}):`)
-            : (lang === "ko" ? `실패 요청 선택 (${entries.length}건):` : `Failing Request (${entries.length}):`);
+          if (out.harFilterNoMatch) {
+            harLabel.textContent = lang === "ko"
+              ? `필터 일치 0건 (전체 ${out.harBaseCount || entries.length}건 유지 중):`
+              : `0 matches for filter (showing all ${out.harBaseCount || entries.length}):`;
+          } else {
+            harLabel.textContent = harShowAllEntries
+              ? (lang === "ko" ? `전체 요청 선택 (${entries.length}건):` : `All Requests (${entries.length}):`)
+              : (lang === "ko" ? `실패 요청 선택 (${entries.length}건):` : `Failing Request (${entries.length}):`);
+          }
         }
         if (showMulti) {
           const optsHtml = entries
@@ -2086,6 +2163,12 @@
       const themeBtn = document.getElementById("themeBtn");
       themeBtn.textContent = isDark ? (lang === "ko" ? "라이트" : "Light") : (lang === "ko" ? "다크" : "Dark");
       themeBtn.setAttribute("aria-label", lang === "ko" ? "라이트/다크 테마 전환" : "Toggle light or dark theme");
+      const harFilterEl = document.getElementById("harFilterInput");
+      if (harFilterEl) {
+        harFilterEl.placeholder = lang === "ko"
+          ? "URL·메서드·상태코드 필터 (예: POST, 502, graphql)..."
+          : "Filter URL, method, or status (e.g. POST, 502, graphql)...";
+      }
       renderSim();
       renderRoi();
       renderWidgetEmbed();
@@ -2621,6 +2704,11 @@
     });
     document.getElementById("harShowAllToggle")?.addEventListener("change", (e) => {
       harShowAllEntries = Boolean(e.target.checked);
+      selectedHarFocusIndex = 0;
+      renderSim();
+    });
+    document.getElementById("harFilterInput")?.addEventListener("input", (e) => {
+      harFilterQuery = String(e.target.value || "");
       selectedHarFocusIndex = 0;
       renderSim();
     });

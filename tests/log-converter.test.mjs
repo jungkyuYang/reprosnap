@@ -7,6 +7,9 @@ import {
   buildSafeCurlSnippet,
   buildSafeFetchSnippet,
   convertRawInput,
+  extractRedactionAuditRows,
+  filterHarEntries,
+  maskSecretPreview,
   parseCurlCommand,
   parseFetchSnippet,
   sanitizeHarObject
@@ -402,4 +405,65 @@ test("landing and docs index.html ship RFC1918 internal_net preset and Safe fetc
   assert.match(landing, /data-redact-preset="internal_net"/);
   assert.match(landing, /id="copyFetchBtn"/);
   assert.match(landing, /buildSafeFetchSnippet/);
+});
+
+test("maskSecretPreview hides secret cores so audit previews are safe in screenshots", () => {
+  assert.equal(maskSecretPreview("short"), "•••");
+  assert.equal(maskSecretPreview("PassWord99"), "Pa•••99");
+  const jwtPreview = maskSecretPreview("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.secretSig99999");
+  assert.equal(jwtPreview, "eyJh•••999");
+  assert.ok(!jwtPreview.includes("secretSig"));
+});
+
+test("extractRedactionAuditRows audits cURL and HAR inputs without echoing raw secret values", () => {
+  const dirtyCurl = [
+    `curl 'https://api.acme.dev/v1/orders' \\`,
+    `  -H 'x-csrf-token: csrf_staging_secret_777' \\`,
+    `  -b 'session_id=cookie_secret_xyz' \\`,
+    `  --data-raw '{"db":"postgres://admin:PgSecret99!@10.0.4.12:5432/prod","email":"ops@acme.dev"}'`
+  ].join("\n");
+  const curlAudit = extractRedactionAuditRows(dirtyCurl, { presets: ["internal_net"] });
+  assert.ok(curlAudit.totalMatches >= 5, `expected >=5 audit rows, got ${curlAudit.totalMatches}`);
+  assert.ok(curlAudit.rows.some((r) => r.location.includes("-H x-csrf-token") && r.afterToken === "[REDACTED]"));
+  assert.ok(curlAudit.rows.some((r) => r.location.includes("-b/--cookie")));
+  assert.ok(curlAudit.rows.some((r) => r.afterToken.includes("[REDACTED_CREDS]")));
+  assert.ok(curlAudit.rows.some((r) => r.afterToken === "[REDACTED_PRIVATE_IP]"));
+  for (const row of curlAudit.rows) {
+    for (const secret of ["csrf_staging_secret_777", "cookie_secret_xyz", "PgSecret99!", "ops@acme.dev"]) {
+      assert.ok(!row.beforePreview.includes(secret), `audit row leaked raw secret ${secret}`);
+    }
+  }
+
+  const harAudit = extractRedactionAuditRows(JSON.stringify(SAMPLE_HAR));
+  assert.ok(harAudit.totalMatches >= 8, `expected >=8 HAR audit rows, got ${harAudit.totalMatches}`);
+  assert.ok(harAudit.rows.some((r) => r.location.includes("header Authorization")));
+  for (const row of harAudit.rows) {
+    assert.ok(!row.beforePreview.includes("top_secret_cookie_123"));
+    assert.ok(!row.beforePreview.includes("secretSig99999"));
+  }
+});
+
+test("filterHarEntries supports multi-token case-insensitive method, status, URL, and GraphQL filtering", () => {
+  const entries = [
+    { method: "GET", status: 200, url: "https://app.example.com/api/me", graphqlError: null },
+    { method: "POST", status: 502, url: "https://api.example.com/v2/checkout", graphqlError: null },
+    { method: "POST", status: 200, url: "https://api.example.com/graphql", graphqlError: { kind: "GraphQL", operationName: "PayOrder", message: "INSUFFICIENT_FUNDS" } }
+  ];
+  assert.equal(filterHarEntries(entries, "").length, 3);
+  assert.equal(filterHarEntries(entries, "post 502").length, 1);
+  assert.equal(filterHarEntries(entries, "post 502")[0].url, "https://api.example.com/v2/checkout");
+  assert.equal(filterHarEntries(entries, "graphql payorder").length, 1);
+  assert.equal(filterHarEntries(entries, "nonexistent_endpoint").length, 0);
+});
+
+test("landing and docs index.html ship Before->After Audit Diff and HAR filter input in sync", () => {
+  const root = process.cwd();
+  const landing = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
+  const docs = fs.readFileSync(path.join(root, "docs/index.html"), "utf8");
+  assert.equal(docs, landing, "docs/index.html must match landing/index.html");
+  assert.match(landing, /id="simAuditDiffWrap"/);
+  assert.match(landing, /id="simAuditDiffList"/);
+  assert.match(landing, /id="harFilterInput"[^>]*aria-label=/);
+  assert.match(landing, /extractRedactionAuditRows/);
+  assert.match(landing, /filterHarEntries/);
 });

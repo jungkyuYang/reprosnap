@@ -72,6 +72,273 @@ function escapeRegExpStr(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+export function maskSecretPreview(rawValue) {
+  const s = String(rawValue ?? "").trim();
+  if (!s) return "•••";
+  if (s.length <= 6) return "•••";
+  if (s.length <= 12) return `${s.slice(0, 2)}•••${s.slice(-2)}`;
+  return `${s.slice(0, 4)}•••${s.slice(-3)}`;
+}
+
+export function filterHarEntries(entries, query = "") {
+  const list = Array.isArray(entries) ? entries : [];
+  const tokens = String(query || "")
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!tokens.length) return list;
+  return list.filter((e) => {
+    const haystack = [
+      e?.method,
+      e?.status != null ? String(e.status) : "",
+      e?.url,
+      e?.graphqlError?.kind,
+      e?.graphqlError?.operationName,
+      e?.graphqlError?.message,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return tokens.every((tok) => haystack.includes(tok));
+  });
+}
+
+function collectPatternAuditRows(text, location, options, rows, counter, maxRows) {
+  if (!text) return;
+  let working = String(text);
+  const presets = Array.isArray(options?.presets) ? options.presets : [];
+  const customTerms = Array.isArray(options?.customTerms) ? options.customTerms : [];
+  const activePatterns = [...REDACTION_PATTERNS];
+  for (const key of presets) {
+    if (DOMAIN_REDACTION_PRESETS[key]) activePatterns.push(...DOMAIN_REDACTION_PRESETS[key]);
+  }
+  for (const p of activePatterns) {
+    const matches = working.match(p.regex);
+    if (!matches) continue;
+    for (const m of matches) {
+      counter.total += 1;
+      if (rows.length < maxRows) {
+        const afterToken = m.replace(p.regex, p.replacement);
+        rows.push({
+          kind: p.name,
+          location,
+          beforePreview: maskSecretPreview(m),
+          afterToken: afterToken.length > 48 ? `${afterToken.slice(0, 45)}…` : afterToken,
+        });
+      }
+    }
+    working = working.replace(p.regex, p.replacement);
+  }
+  for (const term of customTerms) {
+    const cleanTerm = String(term || "").trim();
+    if (cleanTerm.length < 2) continue;
+    const re = new RegExp(escapeRegExpStr(cleanTerm), "gi");
+    const matches = working.match(re);
+    if (!matches) continue;
+    for (const m of matches) {
+      counter.total += 1;
+      if (rows.length < maxRows) {
+        rows.push({
+          kind: "custom_term",
+          location,
+          beforePreview: maskSecretPreview(m),
+          afterToken: "[REDACTED_CUSTOM]",
+        });
+      }
+    }
+    working = working.replace(re, "[REDACTED_CUSTOM]");
+  }
+}
+
+export function extractRedactionAuditRows(rawInput, options = {}, { maxRows = 12 } = {}) {
+  const inputStr = String(rawInput ?? "");
+  const trimmed = inputStr.trim();
+  const rows = [];
+  const counter = { total: 0 };
+  if (!trimmed) return { totalMatches: 0, rows };
+
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
+        for (const entry of parsed.log.entries) {
+          const req = entry?.request || {};
+          const res = entry?.response || {};
+          const method = String(req.method || "GET").toUpperCase();
+          const shortPath = String(req.url || "/").replace(/^https?:\/\/[^/]+/i, "").split("?")[0].slice(0, 32) || "/";
+          const prefix = `${method} ${shortPath}`;
+
+          collectPatternAuditRows(req.url || "", `${prefix} · URL`, options, rows, counter, maxRows);
+
+          for (const h of Array.isArray(req.headers) ? req.headers : []) {
+            const name = String(h?.name || "").trim();
+            const val = String(h?.value ?? "").trim();
+            if (!name || !val || val === "[REDACTED]") continue;
+            if (SENSITIVE_HEADER_RE.test(name)) {
+              counter.total += 1;
+              if (rows.length < maxRows) {
+                rows.push({
+                  kind: /^(?:cookie|set-cookie)$/i.test(name) ? "cookie" : "auth_header",
+                  location: `${prefix} · header ${name}`,
+                  beforePreview: maskSecretPreview(val),
+                  afterToken: "[REDACTED]",
+                });
+              }
+            } else {
+              collectPatternAuditRows(val, `${prefix} · header ${name}`, options, rows, counter, maxRows);
+            }
+          }
+
+          for (const c of Array.isArray(req.cookies) ? req.cookies : []) {
+            const val = String(c?.value ?? "").trim();
+            if (!val || val === "[REDACTED]") continue;
+            counter.total += 1;
+            if (rows.length < maxRows) {
+              rows.push({
+                kind: "cookie",
+                location: `${prefix} · cookie ${String(c?.name || "session").slice(0, 24)}`,
+                beforePreview: maskSecretPreview(val),
+                afterToken: "[REDACTED]",
+              });
+            }
+          }
+
+          for (const q of Array.isArray(req.queryString) ? req.queryString : []) {
+            const qName = String(q?.name || "");
+            const qVal = String(q?.value ?? "").trim();
+            if (!qVal || qVal === "[REDACTED]") continue;
+            if (/(?:token|secret|key|auth|password|passwd|session|sid|jwt|csrf|sig|code)/i.test(qName)) {
+              counter.total += 1;
+              if (rows.length < maxRows) {
+                rows.push({
+                  kind: "query_secret",
+                  location: `${prefix} · ?${qName}`,
+                  beforePreview: maskSecretPreview(qVal),
+                  afterToken: "[REDACTED]",
+                });
+              }
+            } else {
+              collectPatternAuditRows(qVal, `${prefix} · ?${qName}`, options, rows, counter, maxRows);
+            }
+          }
+
+          if (typeof req.postData?.text === "string") {
+            collectPatternAuditRows(req.postData.text, `${prefix} · req body`, options, rows, counter, maxRows);
+          }
+
+          for (const h of Array.isArray(res.headers) ? res.headers : []) {
+            const name = String(h?.name || "").trim();
+            const val = String(h?.value ?? "").trim();
+            if (!name || !val || val === "[REDACTED]") continue;
+            if (SENSITIVE_HEADER_RE.test(name)) {
+              counter.total += 1;
+              if (rows.length < maxRows) {
+                rows.push({
+                  kind: /^(?:cookie|set-cookie)$/i.test(name) ? "cookie" : "auth_header",
+                  location: `${prefix} · res ${name}`,
+                  beforePreview: maskSecretPreview(val),
+                  afterToken: "[REDACTED]",
+                });
+              }
+            }
+          }
+
+          for (const c of Array.isArray(res.cookies) ? res.cookies : []) {
+            const val = String(c?.value ?? "").trim();
+            if (!val || val === "[REDACTED]") continue;
+            counter.total += 1;
+            if (rows.length < maxRows) {
+              rows.push({
+                kind: "cookie",
+                location: `${prefix} · res cookie ${String(c?.name || "session").slice(0, 24)}`,
+                beforePreview: maskSecretPreview(val),
+                afterToken: "[REDACTED]",
+              });
+            }
+          }
+
+          if (typeof res.content?.text === "string") {
+            collectPatternAuditRows(res.content.text, `${prefix} · res body`, options, rows, counter, maxRows);
+          }
+        }
+        return { totalMatches: counter.total, rows };
+      }
+    } catch {
+      // Fall through to line-by-line text audit
+    }
+  }
+
+  const lines = inputStr.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    const loc = `Line ${i + 1}`;
+    const lineScrub = scrubCurlAndHeaderText(line);
+    if (lineScrub.count > 0) {
+      // Record scrubbed header/cookie items without leaking raw values
+      const headerMatches = [
+        ...line.matchAll(/(?:^|[\s\\^])(?:-b|--cookie)\s+(?:\$'([^']*)'|\^"([^"]*)\^"|'([^']*)'|"([^"]*)"|([^\s\\^]+))/gi),
+      ];
+      for (const hm of headerMatches) {
+        const val = hm[1] ?? hm[2] ?? hm[3] ?? hm[4] ?? hm[5] ?? "";
+        if (!val || val === "[REDACTED]") continue;
+        counter.total += 1;
+        if (rows.length < maxRows) {
+          rows.push({ kind: "cookie", location: `${loc} · -b/--cookie`, beforePreview: maskSecretPreview(val), afterToken: "[REDACTED]" });
+        }
+      }
+      const userMatches = [
+        ...line.matchAll(/(?:^|[\s\\^])(?:-u|--user)\s+(?:\$'([^']*)'|\^"([^"]*)\^"|'([^']*)'|"([^"]*)"|([^\s\\^]+))/gi),
+      ];
+      for (const um of userMatches) {
+        const val = um[1] ?? um[2] ?? um[3] ?? um[4] ?? um[5] ?? "";
+        if (!val || val === "[REDACTED]") continue;
+        counter.total += 1;
+        if (rows.length < maxRows) {
+          rows.push({ kind: "auth_header", location: `${loc} · -u/--user`, beforePreview: maskSecretPreview(val), afterToken: "[REDACTED]" });
+        }
+      }
+      const hFlagMatches = [
+        ...line.matchAll(/(?:^|[\s\\^])(?:-H|--header)\s+(?:\$'|\^"|['"])([^:'"\r\n]+?)\s*:\s*((?:\\.|[^'"])*?)(?:\^"|['"])/gi),
+      ];
+      for (const fm of hFlagMatches) {
+        const hName = String(fm[1] || "").trim();
+        const hVal = String(fm[2] || "").trim();
+        if (!SENSITIVE_HEADER_RE.test(hName) || !hVal || hVal === "[REDACTED]") continue;
+        counter.total += 1;
+        if (rows.length < maxRows) {
+          rows.push({
+            kind: /^(?:cookie|set-cookie)$/i.test(hName) ? "cookie" : "auth_header",
+            location: `${loc} · -H ${hName}`,
+            beforePreview: maskSecretPreview(hVal),
+            afterToken: "[REDACTED]",
+          });
+        }
+      }
+      const rawHeader = line.match(/^[ \t]*(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-refresh-token|x-csrf-token|x-xsrf-token|x-session-token|x-amz-security-token)\s*:\s*(.+)$/i);
+      if (rawHeader) {
+        const hName = rawHeader[1].trim();
+        const hVal = rawHeader[2].trim();
+        if (hVal && hVal !== "[REDACTED]" && !/^(?:Bearer|Basic)\s+\[REDACTED\]$/i.test(hVal)) {
+          counter.total += 1;
+          if (rows.length < maxRows) {
+            rows.push({
+              kind: /^(?:cookie|set-cookie)$/i.test(hName) ? "cookie" : "auth_header",
+              location: `${loc} · ${hName}`,
+              beforePreview: maskSecretPreview(hVal),
+              afterToken: "[REDACTED]",
+            });
+          }
+        }
+      }
+    }
+    collectPatternAuditRows(lineScrub.text, loc, options, rows, counter, maxRows);
+  }
+
+  return { totalMatches: counter.total, rows };
+}
+
 export function detectGraphqlOrRpcError(responseText, requestBody) {
   const resJson = tryParseJsonBody(responseText);
   if (!resJson || typeof resJson !== "object" || Array.isArray(resJson)) return null;
