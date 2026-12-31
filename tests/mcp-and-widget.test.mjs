@@ -72,6 +72,39 @@ test("MCP sanitize_raw_log tool redacts all 8 secret patterns locally at $0 toke
   assert.match(payload.sanitized, /\[REDACTED_EMAIL\]/);
 });
 
+test("MCP sanitize_raw_log scrubs cURL -b/-u/-H auth headers, DB/Redis creds, and applies optional presets and customTerms", () => {
+  const dirtyCurl = [
+    `curl 'https://staging.acme.internal/api/orders' \\`,
+    `  -H 'x-csrf-token: csrf_secret_777' \\`,
+    `  -b 'session_id=cookie_leak_abc' \\`,
+    `  -u 'ops:BasicPass99!' \\`,
+    `  --data-raw '{"db":"postgres://root:PgPass42@10.0.4.12:5432/prod","redis":"redis://:RedPass9@192.168.1.50:6379/0","tenant":"tenant_99"}'`
+  ].join("\n");
+
+  const res = handleMcpMessage({
+    jsonrpc: "2.0",
+    id: 11,
+    method: "tools/call",
+    params: {
+      name: "sanitize_raw_log",
+      arguments: {
+        text: dirtyCurl,
+        presets: ["internal_net"],
+        customTerms: ["staging.acme.internal", "tenant_99"],
+      },
+    },
+  });
+  assert.equal(res.result.isError, false);
+  const payload = JSON.parse(res.result.content[0].text);
+  assert.ok(payload.redactedCount >= 9, `expected >= 9 redactions, got ${payload.redactedCount}`);
+  for (const leak of ["csrf_secret_777", "cookie_leak_abc", "BasicPass99!", "PgPass42", "RedPass9", "10.0.4.12", "192.168.1.50", "staging.acme.internal", "tenant_99"]) {
+    assert.ok(!payload.sanitized.includes(leak), `MCP sanitize_raw_log leaked ${leak}`);
+  }
+  assert.match(payload.sanitized, /\[REDACTED_CREDS\]/);
+  assert.match(payload.sanitized, /\[REDACTED_PRIVATE_IP\]/);
+  assert.match(payload.sanitized, /\[REDACTED_CUSTOM\]/);
+});
+
 test("MCP server reads .reprosnap/latest/ files and returns actionable notice when empty", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "reprosnap-mcp-"));
   try {

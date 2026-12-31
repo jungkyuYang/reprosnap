@@ -8,7 +8,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { REDACTION_PATTERNS, sanitizeText } from "../src/core/sanitizer.js";
+import { DOMAIN_REDACTION_PRESETS } from "../src/core/sanitizer.js";
+import { redactWithCount, scrubCurlAndHeaderText } from "../src/core/log-converter.js";
 
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SERVER_INFO = Object.freeze({
@@ -50,13 +51,28 @@ export const MCP_TOOLS = Object.freeze([
   {
     name: "sanitize_raw_log",
     description:
-      "Deterministically redact Bearer/Basic auth, JWTs, URL credentials, OpenAI/Anthropic/AWS/GitHub/Stripe/Slack/Google keys, query/JSON secrets, and emails locally ($0 tokens).",
+      "Deterministically redact Bearer/Basic auth, Cookies, cURL -b/-u/-H auth headers, JWTs, HTTP/DB/Redis/Mongo/AMQP credentials, cloud/VCS API keys, query/JSON secrets, emails, plus optional domain presets and custom terms locally ($0 tokens).",
     inputSchema: {
       type: "object",
       properties: {
         text: {
           type: "string",
           description: "Raw console log, cURL command, HAR excerpt, or error payload to sanitize.",
+        },
+        presets: {
+          type: "array",
+          description: "Optional domain redaction presets to apply locally.",
+          items: {
+            type: "string",
+            enum: Object.keys(DOMAIN_REDACTION_PRESETS),
+          },
+        },
+        customTerms: {
+          type: "array",
+          description: "Optional custom internal domains, tenant IDs, or project secrets to mask (min 2 chars each).",
+          items: {
+            type: "string",
+          },
         },
       },
       required: ["text"],
@@ -105,17 +121,19 @@ function missingCaptureNotice(outDir, filename) {
   ].join("\n");
 }
 
-function countTextRedactions(raw) {
-  let text = String(raw || "");
-  let total = 0;
-  for (const p of REDACTION_PATTERNS) {
-    const m = text.match(p.regex);
-    if (m) {
-      total += m.length;
-      text = text.replace(p.regex, p.replacement);
-    }
-  }
-  return { sanitized: text, redactedCount: total };
+function sanitizeRawLogPayload(raw, options = {}) {
+  const presets = Array.isArray(options?.presets)
+    ? options.presets.filter((key) => typeof key === "string" && Object.prototype.hasOwnProperty.call(DOMAIN_REDACTION_PRESETS, key))
+    : [];
+  const customTerms = Array.isArray(options?.customTerms)
+    ? options.customTerms.filter((t) => typeof t === "string").map((t) => t.trim()).filter((t) => t.length >= 2).slice(0, 20)
+    : [];
+  const headerScrubbed = scrubCurlAndHeaderText(raw);
+  const cleaned = redactWithCount(headerScrubbed.text, { presets, customTerms });
+  return {
+    sanitized: cleaned.text,
+    redactedCount: headerScrubbed.count + cleaned.count,
+  };
 }
 
 export function handleMcpMessage(msg, { outDir = resolveOutDir() } = {}) {
@@ -253,8 +271,10 @@ export function handleMcpMessage(msg, { outDir = resolveOutDir() } = {}) {
           error: { code: -32602, message: "sanitize_raw_log requires a string 'text' argument" },
         };
       }
-      const { sanitized, redactedCount } = countTextRedactions(args.text);
-      const verified = sanitizeText(sanitized);
+      const { sanitized, redactedCount } = sanitizeRawLogPayload(args.text, {
+        presets: args.presets,
+        customTerms: args.customTerms,
+      });
       return {
         jsonrpc: "2.0",
         id,
@@ -265,8 +285,8 @@ export function handleMcpMessage(msg, { outDir = resolveOutDir() } = {}) {
               text: JSON.stringify(
                 {
                   redactedCount,
-                  tokensEstimate: Math.max(1, Math.ceil(verified.length / 4)),
-                  sanitized: verified,
+                  tokensEstimate: Math.max(1, Math.ceil(sanitized.length / 4)),
+                  sanitized,
                 },
                 null,
                 2

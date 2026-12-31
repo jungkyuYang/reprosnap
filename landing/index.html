@@ -572,7 +572,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">80/80 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">86/86 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -623,6 +623,7 @@
               <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" data-redact-preset="kr_pii" /> <span data-i18n="presetKrPii">KR PII (RRN · Mobile)</span></label>
               <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" data-redact-preset="fintech" /> <span data-i18n="presetFintech">Fintech (Card · IBAN)</span></label>
               <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" data-redact-preset="saas_webhook" /> <span data-i18n="presetSaas">SaaS Webhooks</span></label>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" data-redact-preset="internal_net" /> <span data-i18n="presetInternalNet">Private IPs (RFC1918)</span></label>
             </fieldset>
             <div class="paste-btn-row">
               <button type="button" class="btn accent-outline" id="pasteSampleBtn" data-i18n="pasteSampleBtn">cURL Demo</button>
@@ -647,6 +648,7 @@
                   <summary class="btn" data-i18n="exportMoreBtn">More ▾</summary>
                   <div class="export-more-panel" role="menu">
                     <button type="button" class="btn" id="copyCurlBtn" data-i18n="copyCurlBtn">Safe cURL</button>
+                    <button type="button" class="btn" id="copyFetchBtn" data-i18n="copyFetchBtn">Safe fetch()</button>
                     <button type="button" class="btn" id="copyHttpBtn" data-i18n="copyHttpBtn">.http (REST Client)</button>
                     <button type="button" class="btn" id="downloadHttpBtn" data-i18n="downloadHttpBtn">Save .http</button>
                     <button type="button" class="btn" id="copyCypressBtn" data-i18n="copyCypressBtn">Cypress (.cy.ts)</button>
@@ -968,6 +970,7 @@
       buildHttpClientSnippet,
       buildPostmanCollectionJson,
       buildSafeCurlSnippet,
+      buildSafeFetchSnippet,
       computeRedactionBreakdown,
       detectGraphqlOrRpcError,
       parseCurlCommand as coreParseCurlCommand,
@@ -994,7 +997,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "80/80 PASS",
+        m3Val: "86/86 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -1027,6 +1030,7 @@
         ddB2b: "1-Line Widget & MCP",
         ddPricing: "ROI & Pricing",
         copyCurlBtn: "Safe cURL",
+        copyFetchBtn: "Safe fetch()",
         copyHttpBtn: ".http (REST Client)",
         downloadHttpBtn: "Save .http",
         harShowAllLabel: "All requests",
@@ -1039,6 +1043,7 @@
         presetKrPii: "KR PII (RRN · Mobile)",
         presetFintech: "Fintech (Card · IBAN)",
         presetSaas: "SaaS Webhooks",
+        presetInternalNet: "Private IPs (RFC1918)",
         codeFrameLocal: "0 B uploaded · local",
         downloadBtn: "Download",
         downloadHarBtn: "Clean .har",
@@ -1159,7 +1164,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "80/80 통과",
+        m3Val: "86/86 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1192,6 +1197,7 @@
         ddB2b: "1줄 위젯 · MCP",
         ddPricing: "요금 · ROI 계산기",
         copyCurlBtn: "세정 cURL",
+        copyFetchBtn: "세정 fetch()",
         copyHttpBtn: ".http (REST Client)",
         downloadHttpBtn: ".http 파일 저장",
         harShowAllLabel: "전체 요청 보기",
@@ -1204,6 +1210,7 @@
         presetKrPii: "한국 PII (주민·휴대폰)",
         presetFintech: "핀테크 (카드·IBAN)",
         presetSaas: "SaaS 웹훅",
+        presetInternalNet: "사설 IP (RFC1918)",
         codeFrameLocal: "외부 전송 0 B · 로컬 처리",
         downloadBtn: "다운로드",
         downloadHarBtn: "세정 .har 저장",
@@ -1560,6 +1567,14 @@
               redactedCount: harRes.redactedCount,
               options: activeOpts
             });
+            const fetchSnippet = buildSafeFetchSnippet({
+              url: primary.url,
+              method: primary.method,
+              headers: primary.headers,
+              body: primary.requestBody,
+              redactedCount: harRes.redactedCount,
+              options: activeOpts
+            });
             const http = buildHttpClientSnippet({
               url: primary.url,
               method: primary.method,
@@ -1585,6 +1600,7 @@
               md,
               pw,
               curl,
+              fetch: fetchSnippet,
               http,
               prompt,
               sanitizedHarJson,
@@ -1668,6 +1684,15 @@
         options: activeOpts
       });
 
+      const fetchSnippet = buildSafeFetchSnippet({
+        url: detectedUrl,
+        method: detectedMethod,
+        headers: reqParsed?.headers || {},
+        body: reqParsed?.body || "",
+        redactedCount: totalRedacted,
+        options: activeOpts
+      });
+
       const http = buildHttpClientSnippet({
         url: detectedUrl,
         method: detectedMethod,
@@ -1695,6 +1720,7 @@
         md,
         pw,
         curl,
+        fetch: fetchSnippet,
         http,
         prompt,
         sanitizedHarJson: null,
@@ -1778,6 +1804,13 @@
         body: simBody,
         redactedCount
       });
+      const fetchSnippet = buildSafeFetchSnippet({
+        url: "https://api.example.com/v1/checkout",
+        method: "POST",
+        headers: simHeaders,
+        body: simBody,
+        redactedCount
+      });
       const http = buildHttpClientSnippet({
         url: "https://api.example.com/v1/checkout",
         method: "POST",
@@ -1802,6 +1835,7 @@
         md,
         pw,
         curl,
+        fetch: fetchSnippet,
         http,
         prompt,
         sanitizedHarJson: null,
@@ -1884,6 +1918,10 @@
         if (bd.apiKeys > 0) badges.push(lang === "ko" ? `🔑 API 키 ×${bd.apiKeys}` : `🔑 API Key ×${bd.apiKeys}`);
         if (bd.emails > 0) badges.push(lang === "ko" ? `📧 이메일 ×${bd.emails}` : `📧 Email ×${bd.emails}`);
         if (bd.querySecrets > 0) badges.push(lang === "ko" ? `🔗 쿼리 토큰 ×${bd.querySecrets}` : `🔗 Query Secret ×${bd.querySecrets}`);
+        const credsHits = (combinedOut.match(/\[REDACTED_CREDS\]/g) || []).length;
+        if (credsHits > 0) badges.push(lang === "ko" ? `🔒 DB/URL 인증 ×${credsHits}` : `🔒 DB/URL Creds ×${credsHits}`);
+        const privateIpHits = (combinedOut.match(/\[REDACTED_PRIVATE_IP\]/g) || []).length;
+        if (privateIpHits > 0) badges.push(lang === "ko" ? `🌐 사설 IP ×${privateIpHits}` : `🌐 Private IP ×${privateIpHits}`);
         const customHits = (combinedOut.match(/\[REDACTED_CUSTOM\]/g) || []).length;
         if (customHits > 0) badges.push(lang === "ko" ? `🏷️ 사내/커스텀 ×${customHits}` : `🏷️ Custom ×${customHits}`);
         if (!badges.length && redacted > 0) badges.push(lang === "ko" ? `🛡️ 민감정보 ×${redacted}` : `🛡️ Secrets ×${redacted}`);
@@ -2232,6 +2270,18 @@
       });
     }
 
+    function buildCurrentFetchSnippet(out) {
+      if (out?.fetch) return out.fetch;
+      return buildSafeFetchSnippet({
+        url: out?.detectedUrl || "https://api.example.com/v1/checkout",
+        method: out?.detectedMethod || "POST",
+        headers: out?.detectedHeaders || {},
+        body: out?.detectedBody || "",
+        redactedCount: out?.redactedCount || 0,
+        options: typeof getRedactOptions === "function" ? getRedactOptions() : {}
+      });
+    }
+
     function buildCurrentHttpSnippet(out) {
       if (out?.http) return out.http;
       return buildHttpClientSnippet({
@@ -2252,6 +2302,17 @@
         showLandingToast(lang === "ko" ? "시크릿이 제거된 안전 cURL 복사 완료 ✓" : "Copied zero-leak cURL replay command ✓");
       } catch {
         showLandingToast(lang === "ko" ? "클립보드 접근 제한 · 아래 코드에서 복사하세요" : "Clipboard unavailable — copy from output box");
+      }
+    });
+
+    document.getElementById("copyFetchBtn")?.addEventListener("click", async () => {
+      const out = buildOutputs();
+      const fetchText = buildCurrentFetchSnippet(out);
+      try {
+        await navigator.clipboard.writeText(fetchText);
+        showLandingToast(lang === "ko" ? "시크릿이 제거된 안전 fetch() 코드 복사 완료 ✓" : "Copied zero-leak fetch() snippet ✓");
+      } catch {
+        showLandingToast(lang === "ko" ? "클립보드 접근 제한" : "Clipboard unavailable");
       }
     });
 

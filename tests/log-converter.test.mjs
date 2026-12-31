@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   buildHttpClientSnippet,
   buildSafeCurlSnippet,
+  buildSafeFetchSnippet,
   convertRawInput,
   parseCurlCommand,
   parseFetchSnippet,
@@ -351,4 +352,54 @@ test("landing and docs index.html ship Safe cURL tab, .http REST Client export, 
   assert.match(landing, /id="harShowAllToggle"/);
   assert.match(landing, /buildSafeCurlSnippet/);
   assert.match(landing, /buildHttpClientSnippet/);
+});
+
+test("buildSafeFetchSnippet emits zero-leak fetch() with JSON.stringify body and strips sensitive headers", () => {
+  const snippet = buildSafeFetchSnippet({
+    url: "https://api.example.com/v2/orders?token=secret_tok_999",
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.rawSig",
+      "cookie": "sid=raw_cookie_val"
+    },
+    body: '{"email":"alice@example.com","sku":"pro_plan","db":"postgres://admin:pw123@10.0.1.5:5432/app"}',
+    redactedCount: 4,
+    options: { presets: ["internal_net"] }
+  });
+  assert.match(snippet, /const res = await fetch\("https:\/\/api\.example\.com\/v2\/orders\?token=\[REDACTED\]"/);
+  assert.match(snippet, /body: JSON\.stringify\(/);
+  assert.match(snippet, /"sku": "pro_plan"/);
+  assert.match(snippet, /postgres:\/\/\[REDACTED_CREDS\]@\[REDACTED_PRIVATE_IP\]:5432\/app/);
+  assert.ok(!snippet.includes("rawSig"));
+  assert.ok(!snippet.includes("raw_cookie_val"));
+  assert.ok(!snippet.includes("alice@example.com"));
+  assert.ok(!snippet.includes("pw123"));
+  assert.ok(!snippet.includes("10.0.1.5"));
+});
+
+test("convertRawInput exposes safeFetch across HAR, cURL, and fetch inputs with internal_net preset support", () => {
+  const rawCurl = `curl 'http://192.168.10.25:8080/v1/jobs' -H 'content-type: application/json' -H 'authorization: Bearer tok_secret_123456' --data-raw '{"redis":"redis://:rpass99@10.2.3.4:6379/0","job":"sync"}'`;
+  const out = convertRawInput(rawCurl, { presets: ["internal_net"] });
+  assert.equal(out.format, "curl");
+  assert.match(out.safeFetch, /await fetch\("http:\/\/\[REDACTED_PRIVATE_IP\]:8080\/v1\/jobs"/);
+  assert.match(out.safeFetch, /redis:\/\/\[REDACTED_CREDS\]@\[REDACTED_PRIVATE_IP\]:6379\/0/);
+  assert.ok(!out.safeFetch.includes("192.168.10.25"));
+  assert.ok(!out.safeFetch.includes("10.2.3.4"));
+  assert.ok(!out.safeFetch.includes("rpass99"));
+  assert.ok(!out.safeFetch.includes("tok_secret_123456"));
+
+  const harOut = convertRawInput(JSON.stringify(SAMPLE_HAR));
+  assert.match(harOut.safeFetch, /await fetch\("https:\/\/api\.example\.com\/v2\/checkout\?access_token=\[REDACTED\]"/);
+  assert.ok(!harOut.safeFetch.includes("buyer@example.com"));
+});
+
+test("landing and docs index.html ship RFC1918 internal_net preset and Safe fetch() export in sync", () => {
+  const root = process.cwd();
+  const landing = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
+  const docs = fs.readFileSync(path.join(root, "docs/index.html"), "utf8");
+  assert.equal(docs, landing, "docs/index.html must match landing/index.html");
+  assert.match(landing, /data-redact-preset="internal_net"/);
+  assert.match(landing, /id="copyFetchBtn"/);
+  assert.match(landing, /buildSafeFetchSnippet/);
 });

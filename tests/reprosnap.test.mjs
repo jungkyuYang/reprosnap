@@ -34,6 +34,41 @@ test("sanitizeText redacts Bearer, Basic, URL creds, JWT, cloud/VCS keys, hash/q
   }
 });
 
+test("sanitizeText redacts DB/cache/broker connection string credentials (postgres, mongodb+srv, redis empty-user, amqp)", () => {
+  const raw = [
+    "DATABASE_URL=postgres://app_admin:PgSecret99!@db.prod.internal:5432/checkout",
+    "REPLICA_URL=postgresql://readonly:ReadPass42@10.0.1.9:5432/checkout",
+    "MONGO_URI=mongodb+srv://svc:MongoPass77@cluster0.acme.mongodb.net/orders",
+    "REDIS_URL=redis://:RedisOnlyPass88@cache.internal:6379/0",
+    "BROKER_URL=amqps://rabbit:AmqpPass11@mq.internal:5671/vhost",
+    "SAFE_URL=https://example.com:8080/health"
+  ].join("\n");
+  const clean = sanitizeText(raw);
+  for (const leak of ["PgSecret99!", "ReadPass42", "MongoPass77", "RedisOnlyPass88", "AmqpPass11"]) {
+    assert.ok(!clean.includes(leak), `Expected DB/broker secret to be redacted: ${leak}`);
+  }
+  assert.match(clean, /postgres:\/\/\[REDACTED_CREDS\]@db\.prod\.internal:5432\/checkout/);
+  assert.match(clean, /mongodb\+srv:\/\/\[REDACTED_CREDS\]@cluster0\.acme\.mongodb\.net\/orders/);
+  assert.match(clean, /redis:\/\/\[REDACTED_CREDS\]@cache\.internal:6379\/0/);
+  assert.match(clean, /amqps:\/\/\[REDACTED_CREDS\]@mq\.internal:5671\/vhost/);
+  assert.match(clean, /SAFE_URL=https:\/\/example\.com:8080\/health/);
+});
+
+test("sanitizeText internal_net preset redacts RFC1918 private IPv4 addresses while preserving public IPs and loopback", () => {
+  const sample = "Upstream 10.0.1.42:5432 -> 172.16.5.9 -> 192.168.1.20 failed (public 8.8.8.8, 172.32.0.1, loopback 127.0.0.1)";
+  const defaultOut = sanitizeText(sample);
+  assert.match(defaultOut, /10\.0\.1\.42/, "internal_net must remain opt-in by default");
+
+  const masked = sanitizeText(sample, { presets: ["internal_net"] });
+  assert.ok(!masked.includes("10.0.1.42"));
+  assert.ok(!masked.includes("172.16.5.9"));
+  assert.ok(!masked.includes("192.168.1.20"));
+  assert.equal((masked.match(/\[REDACTED_PRIVATE_IP\]/g) || []).length, 3);
+  assert.match(masked, /8\.8\.8\.8/);
+  assert.match(masked, /172\.32\.0\.1/);
+  assert.match(masked, /127\.0\.0\.1/);
+});
+
 test("generateAgentMarkdown sanitizes userNote, includes XHR error responseBody, and builds causal trigger chain", () => {
   const now = Date.now();
   const md = generateAgentMarkdown({

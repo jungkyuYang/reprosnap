@@ -126,6 +126,40 @@ export function buildSafeCurlSnippet({ url, method = "POST", headers = {}, body 
   return lines.join("\n");
 }
 
+export function buildSafeFetchSnippet({ url, method = "POST", headers = {}, body = "", redactedCount = 0, options = {} }) {
+  const safeUrl = redactWithCount(url || "https://app.example.com/", options).text;
+  const safeMethod = String(method || "POST").toUpperCase();
+  const cleanHeaders = {};
+  for (const [k, v] of Object.entries(headers || {})) {
+    const key = String(k || "").trim();
+    if (!key || SENSITIVE_HEADER_RE.test(key)) continue;
+    const safeVal = redactWithCount(String(v ?? ""), options).text;
+    if (safeVal) cleanHeaders[key] = safeVal;
+  }
+  const safeBody = body ? redactWithCount(String(body), options).text : "";
+  const parsedJson = tryParseJsonBody(safeBody);
+  if (safeBody && !Object.keys(cleanHeaders).some((k) => k.toLowerCase() === "content-type")) {
+    cleanHeaders["content-type"] = parsedJson !== null ? "application/json" : "text/plain";
+  }
+  cleanHeaders["x-repro-source"] = "reprosnap-zero-leak";
+
+  const lines = [
+    `// ReproSnap Zero-Leak fetch() (${redactedCount} secret(s) scrubbed locally · 0 bytes uploaded)`,
+    `const res = await fetch(${JSON.stringify(safeUrl)}, {`,
+    `  method: ${JSON.stringify(safeMethod)},`,
+    `  headers: ${JSON.stringify(cleanHeaders, null, 2).replace(/\n/g, "\n  ")}${safeBody ? "," : ""}`
+  ];
+  if (safeBody) {
+    if (parsedJson !== null) {
+      lines.push(`  body: JSON.stringify(${JSON.stringify(parsedJson, null, 2).replace(/\n/g, "\n  ")})`);
+    } else {
+      lines.push(`  body: ${JSON.stringify(safeBody)}`);
+    }
+  }
+  lines.push(`});`, `console.log(res.status, await res.text());`);
+  return lines.join("\n");
+}
+
 export function buildHttpClientSnippet({ url, method = "POST", headers = {}, body = "", expectedStatus = 500, redactedCount = 0, label = "ReproSnap Zero-Leak Repro", options = {} }) {
   const safeUrl = redactWithCount(url || "https://app.example.com/", options).text;
   const safeMethod = String(method || "POST").toUpperCase();
@@ -786,6 +820,15 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, s
           options: redactOpts,
         });
 
+        const safeFetch = buildSafeFetchSnippet({
+          url: primary.url,
+          method: primary.method,
+          headers: primary.headers,
+          body: primary.requestBody,
+          redactedCount: harRes.redactedCount,
+          options: redactOpts,
+        });
+
         const httpSnippet = buildHttpClientSnippet({
           url: primary.url,
           method: primary.method,
@@ -818,6 +861,7 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, s
           pw,
           prompt,
           safeCurl,
+          safeFetch,
           httpSnippet,
           sanitizedHarJson,
           redactedCount: harRes.redactedCount,
@@ -922,6 +966,15 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, s
     options: redactOpts,
   });
 
+  const safeFetch = buildSafeFetchSnippet({
+    url: detectedUrl,
+    method: detectedMethod,
+    headers: reqParsed?.headers || {},
+    body: reqParsed?.body || "",
+    redactedCount: totalRedacted,
+    options: redactOpts,
+  });
+
   const httpSnippet = buildHttpClientSnippet({
     url: detectedUrl,
     method: detectedMethod,
@@ -942,6 +995,7 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, s
     pw,
     prompt,
     safeCurl,
+    safeFetch,
     httpSnippet,
     sanitizedHarJson: null,
     redactedCount: totalRedacted,
