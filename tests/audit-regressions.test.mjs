@@ -425,11 +425,14 @@ test("landing HTML enforces AXO input accessibility, single canonical 640px @med
   assert.equal(/style="[^"]*font-size\s*:/i.test(harSelectTag[0]), false, "#harEntrySelect must not inline font-size and override mobile 16px rule");
 
   const outputTabCount = (bodyHtml.match(/class="tab(?:\s+active)?"/g) || []).length;
-  assert.equal(outputTabCount, 3, `Expected 3 simulator output tabs, got ${outputTabCount}`);
-  assert.match(
-    mobileSlice,
-    new RegExp(`\\.tabs\\s*\\{[^}]*grid-template-columns\\s*:\\s*repeat\\(\\s*${outputTabCount}\\s*,`),
-    `Mobile .tabs grid column count must match the ${outputTabCount} actual output tabs (preventing row-2 orphan wrap)`
+  assert.equal(outputTabCount, 4, `Expected 4 simulator output tabs (md, pw, curl, prompt), got ${outputTabCount}`);
+  const mobileColsMatch = mobileSlice.match(/\.tabs\s*\{[^}]*grid-template-columns\s*:\s*repeat\(\s*(\d+)\s*,/);
+  assert.ok(mobileColsMatch, "Mobile .tabs must declare an explicit repeat(N, ...) grid");
+  const mobileCols = Number(mobileColsMatch[1]);
+  assert.equal(
+    outputTabCount % mobileCols,
+    0,
+    `Mobile .tabs grid (${mobileCols} cols) must evenly divide ${outputTabCount} output tabs (preventing row-2 orphan wrap)`
   );
 });
 

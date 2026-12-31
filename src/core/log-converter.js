@@ -92,6 +92,70 @@ export function detectGraphqlOrRpcError(responseText, requestBody) {
   return { kind, operationName, message: errorMessage.slice(0, 180) };
 }
 
+export function buildSafeCurlSnippet({ url, method = "POST", headers = {}, body = "", redactedCount = 0, options = {} }) {
+  const safeUrl = redactWithCount(url || "https://app.example.com/", options).text;
+  const safeMethod = String(method || "POST").toUpperCase();
+  const esc = (val) => String(val ?? "").replace(/'/g, "'\\''");
+  const cleanHeaders = {};
+  for (const [k, v] of Object.entries(headers || {})) {
+    const key = String(k || "").trim();
+    if (!key) continue;
+    if (SENSITIVE_HEADER_RE.test(key)) continue;
+    const safeVal = redactWithCount(String(v ?? ""), options).text;
+    if (safeVal) cleanHeaders[key] = safeVal;
+  }
+  const safeBody = body ? redactWithCount(String(body), options).text : "";
+  if (safeBody && !Object.keys(cleanHeaders).some((k) => k.toLowerCase() === "content-type")) {
+    cleanHeaders["content-type"] = tryParseJsonBody(safeBody) !== null ? "application/json" : "text/plain";
+  }
+
+  const lines = [
+    `# ReproSnap Zero-Leak cURL (${redactedCount} secret(s) scrubbed locally · 0 bytes uploaded)`,
+    `curl -i -X ${safeMethod} '${esc(safeUrl)}'`,
+  ];
+  for (const [k, v] of Object.entries(cleanHeaders)) {
+    lines[lines.length - 1] += " \\";
+    lines.push(`  -H '${esc(k)}: ${esc(v)}'`);
+  }
+  lines[lines.length - 1] += " \\";
+  lines.push(`  -H 'X-Repro-Source: reprosnap-zero-leak'`);
+  if (safeBody) {
+    lines[lines.length - 1] += " \\";
+    lines.push(`  --data-raw '${esc(safeBody)}'`);
+  }
+  return lines.join("\n");
+}
+
+export function buildHttpClientSnippet({ url, method = "POST", headers = {}, body = "", expectedStatus = 500, redactedCount = 0, label = "ReproSnap Zero-Leak Repro", options = {} }) {
+  const safeUrl = redactWithCount(url || "https://app.example.com/", options).text;
+  const safeMethod = String(method || "POST").toUpperCase();
+  const cleanHeaders = {};
+  for (const [k, v] of Object.entries(headers || {})) {
+    const key = String(k || "").trim();
+    if (!key || SENSITIVE_HEADER_RE.test(key)) continue;
+    const safeVal = redactWithCount(String(v ?? ""), options).text;
+    if (safeVal) cleanHeaders[key] = safeVal;
+  }
+  const safeBody = body ? redactWithCount(String(body), options).text : "";
+  const parsedJson = tryParseJsonBody(safeBody);
+  if (safeBody && !Object.keys(cleanHeaders).some((k) => k.toLowerCase() === "content-type")) {
+    cleanHeaders["Content-Type"] = parsedJson !== null ? "application/json" : "text/plain";
+  }
+
+  const lines = [
+    `### ${label} (observed HTTP ${expectedStatus} · ${redactedCount} secret(s) scrubbed locally)`,
+    `${safeMethod} ${safeUrl}`,
+  ];
+  for (const [k, v] of Object.entries(cleanHeaders)) {
+    lines.push(`${k}: ${v}`);
+  }
+  lines.push(`X-Repro-Source: reprosnap-zero-leak`);
+  if (safeBody) {
+    lines.push(``, parsedJson !== null ? JSON.stringify(parsedJson, null, 2) : safeBody);
+  }
+  return lines.join("\n");
+}
+
 export function buildCypressRequestSnippet({ url, method = "POST", headers = {}, body = "", expectedStatus = 500, redactedCount = 0, label = "sanitized API repro" }) {
   const safeUrl = redactWithCount(url || "https://app.example.com/").text;
   const safeMethod = String(method || "POST").toUpperCase();
@@ -405,6 +469,7 @@ export function sanitizeHarObject(harObj, options = {}) {
     },
     totalEntries: sanitizedEntries.length,
     failedEntries: failedSummaries,
+    allEntries: allSummaries.slice(0, 30),
     focusEntries: failedSummaries.length ? failedSummaries.slice(0, 8) : allSummaries.slice(0, 3)
   };
 }
@@ -648,7 +713,7 @@ function buildAiFixPrompt({ format, detectedMethod, detectedStatus, detectedUrl,
   return lines.join("\n");
 }
 
-export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, presets = [], customTerms = [] } = {}) {
+export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, showAllEntries = false, presets = [], customTerms = [] } = {}) {
   const redactOpts = { presets, customTerms };
   const inputStr = String(rawInput || "");
   const trimmed = inputStr.trim();
@@ -660,11 +725,12 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
       const parsed = JSON.parse(trimmed);
       if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
         const harRes = sanitizeHarObject(parsed, redactOpts);
+        const selectableEntries = showAllEntries && harRes.allEntries.length ? harRes.allEntries : harRes.focusEntries;
         const safeIdx =
-          Number.isInteger(focusIndex) && focusIndex >= 0 && focusIndex < harRes.focusEntries.length
+          Number.isInteger(focusIndex) && focusIndex >= 0 && focusIndex < selectableEntries.length
             ? focusIndex
             : 0;
-        const primary = harRes.focusEntries[safeIdx] || {
+        const primary = selectableEntries[safeIdx] || {
           method: "GET",
           url: "https://app.example.com/",
           status: 500,
@@ -678,7 +744,7 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
         const statusTag = primary.graphqlError
           ? `${primary.status} ${primary.graphqlError.kind} Error${primary.graphqlError.operationName ? ` (${primary.graphqlError.operationName})` : ""}`
           : String(primary.status);
-        const errorLines = harRes.focusEntries.map(
+        const errorLines = selectableEntries.map(
           (e) =>
             `[HAR] ${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status} ${e.url} (${e.timeMs}ms)${e.responseBody ? ` -> ${e.responseBody.slice(0, 120)}` : ""}`
         );
@@ -691,8 +757,8 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
           `- **Primary Endpoint**: \`${primary.method} ${statusTag}\` ${primary.url} (${primary.timeMs}ms)`,
           `- **Local Secrets Redacted**: ${harRes.redactedCount} sensitive token/header/cookie/email item(s) masked (0 network calls)`,
           ``,
-          `## 1. Failed Network Entries (${harRes.focusEntries.length})`,
-          ...harRes.focusEntries.map(
+          `## 1. ${showAllEntries ? "Selected HAR Network Entries" : "Failed Network Entries"} (${selectableEntries.length})`,
+          ...selectableEntries.map(
             (e, i) =>
               `${i + 1}. \`${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status}\` ${e.url} (${e.timeMs}ms)`
           ),
@@ -711,6 +777,26 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
           label: `sanitized HAR repro (${primary.method} ${statusTag})`
         });
 
+        const safeCurl = buildSafeCurlSnippet({
+          url: primary.url,
+          method: primary.method,
+          headers: primary.headers,
+          body: primary.requestBody,
+          redactedCount: harRes.redactedCount,
+          options: redactOpts,
+        });
+
+        const httpSnippet = buildHttpClientSnippet({
+          url: primary.url,
+          method: primary.method,
+          headers: primary.headers,
+          body: primary.requestBody,
+          expectedStatus: primary.status || 500,
+          redactedCount: harRes.redactedCount,
+          label: `HAR repro (${primary.method} ${statusTag})`,
+          options: redactOpts,
+        });
+
         const prompt = buildAiFixPrompt({
           format: "har",
           detectedMethod: primary.method,
@@ -720,7 +806,7 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
           errorLines,
           requestBody: primary.requestBody,
           responseBody: primary.responseBody,
-          focusEntries: harRes.focusEntries
+          focusEntries: selectableEntries
         });
 
         const outputTokens = Math.max(1, Math.ceil(md.length / 4));
@@ -731,10 +817,13 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
           md,
           pw,
           prompt,
+          safeCurl,
+          httpSnippet,
           sanitizedHarJson,
           redactedCount: harRes.redactedCount,
           redactionBreakdown,
-          focusEntries: harRes.focusEntries,
+          focusEntries: selectableEntries,
+          allEntries: harRes.allEntries,
           focusIndex: safeIdx,
           rawLen: inputStr.length,
           rawTokens,
@@ -743,6 +832,8 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
           detectedMethod: primary.method,
           detectedStatus: primary.status || 500,
           detectedUrl: primary.url,
+          detectedHeaders: primary.headers || {},
+          detectedBody: primary.requestBody || "",
           totalEntries: harRes.totalEntries,
           failedCount: harRes.failedEntries.length
         };
@@ -822,6 +913,26 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
     focusEntries: []
   });
 
+  const safeCurl = buildSafeCurlSnippet({
+    url: detectedUrl,
+    method: detectedMethod,
+    headers: reqParsed?.headers || {},
+    body: reqParsed?.body || "",
+    redactedCount: totalRedacted,
+    options: redactOpts,
+  });
+
+  const httpSnippet = buildHttpClientSnippet({
+    url: detectedUrl,
+    method: detectedMethod,
+    headers: reqParsed?.headers || {},
+    body: reqParsed?.body || "",
+    expectedStatus: detectedStatus,
+    redactedCount: totalRedacted,
+    label: `${formatLabel} repro (${detectedMethod} ${detectedStatus})`,
+    options: redactOpts,
+  });
+
   const outputTokens = Math.max(1, Math.ceil(md.length / 4));
   const compressionPct = Math.max(0, Math.min(99, Math.round((1 - outputTokens / Math.max(rawTokens, outputTokens)) * 100)));
 
@@ -830,10 +941,13 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
     md,
     pw,
     prompt,
+    safeCurl,
+    httpSnippet,
     sanitizedHarJson: null,
     redactedCount: totalRedacted,
     redactionBreakdown,
     focusEntries: [],
+    allEntries: [],
     focusIndex: 0,
     rawLen: inputStr.length,
     rawTokens,
@@ -842,6 +956,8 @@ export function convertRawInput(rawInput, { version = "0.3.7", focusIndex = 0, p
     detectedMethod,
     detectedStatus,
     detectedUrl,
+    detectedHeaders: reqParsed?.headers || {},
+    detectedBody: reqParsed?.body || "",
     totalEntries: 1,
     failedCount: 1
   };

@@ -471,7 +471,7 @@
       .sim-app input, .sim-app textarea, .roi-panel input, .roi-panel select, .b2b-controls input, .b2b-controls select, #harEntrySelect { font-size:16px; }
       .mode-switch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:100%; }
       .tabs-bar { flex-direction:column; align-items:stretch; }
-      .tabs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; width:100%; }
+      .tabs { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; width:100%; }
       .tab { padding:8px 6px; font-size:11.5px; text-align:center; line-height:1.25; white-space:normal; }
       .out-actions { width:100%; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px; align-items:stretch; }
       .out-actions > .btn, .export-more-menu > summary { width:100%; min-height:44px; padding:8px 12px; font-size:13px; white-space:nowrap; }
@@ -572,7 +572,7 @@
       <section class="trust-strip" aria-label="Verified engineering metrics">
         <div class="metric"><strong>&lt; 50 KB</strong><span data-i18n="m1">Zero runtime dependencies</span></div>
         <div class="metric"><strong>0.13 ms</strong><span data-i18n="m2">Local redaction + spec p50</span></div>
-        <div class="metric"><strong data-i18n="m3Val">65/65 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
+        <div class="metric"><strong data-i18n="m3Val">80/80 PASS</strong><span data-i18n="m3">Automated tests + CI</span></div>
         <div class="metric"><strong data-i18n="m4Val">3 Permissions</strong><span data-i18n="m4">activeTab · scripting · storage</span></div>
       </section>
 
@@ -638,6 +638,7 @@
               <div class="tabs" role="tablist" aria-label="Export output format">
                 <button type="button" role="tab" aria-selected="true" aria-controls="demoCode" class="tab active" id="tabMd" data-tab="md" data-i18n="tabMd">AI Bug Report (.md)</button>
                 <button type="button" role="tab" aria-selected="false" aria-controls="demoCode" class="tab" id="tabPw" data-tab="pw" data-i18n="tabPw">Playwright (.spec.ts)</button>
+                <button type="button" role="tab" aria-selected="false" aria-controls="demoCode" class="tab" id="tabCurl" data-tab="curl" data-i18n="tabCurl">Safe cURL</button>
                 <button type="button" role="tab" aria-selected="false" aria-controls="demoCode" class="tab" id="tabPrompt" data-tab="prompt" data-i18n="tabPrompt">AI Fix Prompt</button>
               </div>
               <div class="out-actions">
@@ -646,6 +647,8 @@
                   <summary class="btn" data-i18n="exportMoreBtn">More ▾</summary>
                   <div class="export-more-panel" role="menu">
                     <button type="button" class="btn" id="copyCurlBtn" data-i18n="copyCurlBtn">Safe cURL</button>
+                    <button type="button" class="btn" id="copyHttpBtn" data-i18n="copyHttpBtn">.http (REST Client)</button>
+                    <button type="button" class="btn" id="downloadHttpBtn" data-i18n="downloadHttpBtn">Save .http</button>
                     <button type="button" class="btn" id="copyCypressBtn" data-i18n="copyCypressBtn">Cypress (.cy.ts)</button>
                     <button type="button" class="btn" id="copyPostmanBtn" data-i18n="copyPostmanBtn">Postman (.json)</button>
                     <button type="button" class="btn" id="downloadPostmanBtn" data-i18n="downloadPostmanBtn">Save Postman .json</button>
@@ -681,7 +684,11 @@
             </details>
             <div id="harEntryWrap" class="har-entry-wrap hidden">
               <label for="harEntrySelect" id="harEntryLabel">Failing Request:</label>
-              <select id="harEntrySelect" class="har-entry-select" aria-label="Select failing HAR request"></select>
+              <select id="harEntrySelect" class="har-entry-select" aria-label="Select HAR request"></select>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
+                <input type="checkbox" id="harShowAllToggle" />
+                <span data-i18n="harShowAllLabel">All requests</span>
+              </label>
             </div>
             <div class="code-frame">
               <div class="code-frame-bar">
@@ -958,7 +965,9 @@
     } from "./core/sanitizer.js";
     import {
       buildCypressRequestSnippet,
+      buildHttpClientSnippet,
       buildPostmanCollectionJson,
+      buildSafeCurlSnippet,
       computeRedactionBreakdown,
       detectGraphqlOrRpcError,
       parseCurlCommand as coreParseCurlCommand,
@@ -985,7 +994,7 @@
         ctaDemo: "Try Free .har Sanitizer & Simulator",
         m1: "Zero runtime dependencies",
         m2: "Local redaction + spec p50",
-        m3Val: "65/65 PASS",
+        m3Val: "80/80 PASS",
         m3: "Automated tests + CI",
         m4Val: "3 Permissions",
         m4: "activeTab · scripting · storage",
@@ -1009,6 +1018,7 @@
         pasteClearBtn: "Clear Input",
         tabMd: "AI Bug Report (.md)",
         tabPw: "Playwright (.spec.ts)",
+        tabCurl: "Safe cURL",
         tabPrompt: "AI Fix Prompt",
         copyBtn: "2. Copy Output",
         exportMoreBtn: "More ▾",
@@ -1017,6 +1027,9 @@
         ddB2b: "1-Line Widget & MCP",
         ddPricing: "ROI & Pricing",
         copyCurlBtn: "Safe cURL",
+        copyHttpBtn: ".http (REST Client)",
+        downloadHttpBtn: "Save .http",
+        harShowAllLabel: "All requests",
         copyCypressBtn: "Cypress (.cy.ts)",
         copyPostmanBtn: "Postman (.json)",
         downloadPostmanBtn: "Save Postman .json",
@@ -1146,7 +1159,7 @@
         ctaDemo: "무설치 .har 세정기 · 시뮬레이터 체험",
         m1: "런타임 외부 의존성 0개",
         m2: "로컬 마스킹+코드 생성 p50",
-        m3Val: "65/65 통과",
+        m3Val: "80/80 통과",
         m3: "자동 테스트 + CI 검증",
         m4Val: "최소 권한 3종",
         m4: "activeTab · scripting · storage",
@@ -1170,6 +1183,7 @@
         pasteClearBtn: "입력 비우기",
         tabMd: "AI 버그 리포트 (.md)",
         tabPw: "Playwright (.spec.ts)",
+        tabCurl: "세정 cURL",
         tabPrompt: "AI 수정 프롬프트",
         copyBtn: "2. 결과 복사",
         exportMoreBtn: "더 내보내기 ▾",
@@ -1178,6 +1192,9 @@
         ddB2b: "1줄 위젯 · MCP",
         ddPricing: "요금 · ROI 계산기",
         copyCurlBtn: "세정 cURL",
+        copyHttpBtn: ".http (REST Client)",
+        downloadHttpBtn: ".http 파일 저장",
+        harShowAllLabel: "전체 요청 보기",
         copyCypressBtn: "Cypress (.cy.ts)",
         copyPostmanBtn: "Postman (.json)",
         downloadPostmanBtn: "Postman .json 저장",
@@ -1491,22 +1508,26 @@
     let simState = { triggered: false, count: 0 };
     let lastSanitizedHarJson = null;
     let selectedHarFocusIndex = 0;
+    let harShowAllEntries = false;
 
     function parsePastedLog(rawInput) {
       const inputStr = String(rawInput || "");
       const trimmed = inputStr.trim();
+      const activeOpts = typeof getRedactOptions === "function" ? getRedactOptions() : {};
       if (trimmed.startsWith("{")) {
         try {
           const parsed = JSON.parse(trimmed);
           if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
             const harRes = sanitizeHarObject(parsed);
-            const safeIdx = selectedHarFocusIndex >= 0 && selectedHarFocusIndex < harRes.focusEntries.length ? selectedHarFocusIndex : 0;
+            const allEntries = Array.isArray(harRes.allEntries) ? harRes.allEntries : harRes.focusEntries;
+            const selectableEntries = harShowAllEntries && allEntries.length ? allEntries : harRes.focusEntries;
+            const safeIdx = selectedHarFocusIndex >= 0 && selectedHarFocusIndex < selectableEntries.length ? selectedHarFocusIndex : 0;
             selectedHarFocusIndex = safeIdx;
-            const primary = harRes.focusEntries[safeIdx] || { method: "GET", url: "https://app.example.com/", status: 500, timeMs: 0, headers: {}, requestBody: "", responseBody: "", graphqlError: null };
+            const primary = selectableEntries[safeIdx] || { method: "GET", url: "https://app.example.com/", status: 500, timeMs: 0, headers: {}, requestBody: "", responseBody: "", graphqlError: null };
             const statusTag = primary.graphqlError
               ? `${primary.status} ${primary.graphqlError.kind} Error${primary.graphqlError.operationName ? ` (${primary.graphqlError.operationName})` : ""}`
               : String(primary.status);
-            const errorLines = harRes.focusEntries.map((e) => `[HAR] ${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status} ${e.url} (${e.timeMs}ms)`);
+            const errorLines = selectableEntries.map((e) => `[HAR] ${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status} ${e.url} (${e.timeMs}ms)`);
             const sanitizedHarJson = JSON.stringify(harRes.sanitizedHar, null, 2);
             const redactionBreakdown = computeRedactionBreakdown(sanitizedHarJson, harRes.redactionMeta);
             const md = [
@@ -1516,8 +1537,8 @@
               `- **Primary Endpoint**: \`${primary.method} ${statusTag}\` ${primary.url} (${primary.timeMs}ms)`,
               `- **Local Secrets Redacted**: ${harRes.redactedCount} token/header/cookie/email item(s) masked (0 network calls)`,
               ``,
-              `## 1. Failed Network Entries (${harRes.focusEntries.length})`,
-              ...harRes.focusEntries.map((e, i) => `${i + 1}. \`${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status}\` ${e.url} (${e.timeMs}ms)`),
+              `## 1. ${harShowAllEntries ? "HAR Network Entries" : "Failed Network Entries"} (${selectableEntries.length})`,
+              ...selectableEntries.map((e, i) => `${i + 1}. \`${e.method} ${e.graphqlError ? `${e.status} ${e.graphqlError.kind} Error` : e.status}\` ${e.url} (${e.timeMs}ms)`),
               ...(primary.requestBody ? [``, `## 2. Sanitized Request Body`, "```json", primary.requestBody, "```"] : []),
               ...(primary.responseBody ? [``, `## 3. Sanitized Response Excerpt`, "```text", primary.responseBody, "```"] : [])
             ].join("\n");
@@ -1530,6 +1551,24 @@
               redactedCount: harRes.redactedCount,
               graphqlError: primary.graphqlError || null,
               label: `sanitized HAR repro (${primary.method} ${statusTag})`
+            });
+            const curl = buildSafeCurlSnippet({
+              url: primary.url,
+              method: primary.method,
+              headers: primary.headers,
+              body: primary.requestBody,
+              redactedCount: harRes.redactedCount,
+              options: activeOpts
+            });
+            const http = buildHttpClientSnippet({
+              url: primary.url,
+              method: primary.method,
+              headers: primary.headers,
+              body: primary.requestBody,
+              expectedStatus: primary.status || 500,
+              redactedCount: harRes.redactedCount,
+              label: `HAR repro (${primary.method} ${statusTag})`,
+              options: activeOpts
             });
             const prompt = buildFixPromptText({
               format: "har",
@@ -1545,11 +1584,14 @@
               format: "har",
               md,
               pw,
+              curl,
+              http,
               prompt,
               sanitizedHarJson,
               redactedCount: harRes.redactedCount,
               redactionBreakdown,
-              focusEntries: harRes.focusEntries,
+              focusEntries: selectableEntries,
+              allEntries,
               focusIndex: safeIdx,
               rawLen: inputStr.length,
               detectedMethod: primary.method,
@@ -1617,6 +1659,26 @@
         label: `sanitized repro from ${formatLabel} (ReproSnap Zero-Leak)`
       });
 
+      const curl = buildSafeCurlSnippet({
+        url: detectedUrl,
+        method: detectedMethod,
+        headers: reqParsed?.headers || {},
+        body: reqParsed?.body || "",
+        redactedCount: totalRedacted,
+        options: activeOpts
+      });
+
+      const http = buildHttpClientSnippet({
+        url: detectedUrl,
+        method: detectedMethod,
+        headers: reqParsed?.headers || {},
+        body: reqParsed?.body || "",
+        expectedStatus: detectedStatus,
+        redactedCount: totalRedacted,
+        label: `${formatLabel} repro (${detectedMethod} ${detectedStatus})`,
+        options: activeOpts
+      });
+
       const prompt = buildFixPromptText({
         format: detectedFormat,
         method: detectedMethod,
@@ -1632,11 +1694,14 @@
         format: detectedFormat,
         md,
         pw,
+        curl,
+        http,
         prompt,
         sanitizedHarJson: null,
         redactedCount: totalRedacted,
         redactionBreakdown,
         focusEntries: [],
+        allEntries: [],
         rawLen: inputStr.length,
         detectedMethod,
         detectedStatus,
@@ -1705,6 +1770,23 @@
 
       const redactedCount = (md.match(/\[REDACTED(?:_[A-Z0-9]+)?\]/g) || []).length;
       const simBody = JSON.stringify({ email: safeEmail, coupon });
+      const simHeaders = { "content-type": "application/json" };
+      const curl = buildSafeCurlSnippet({
+        url: "https://api.example.com/v1/checkout",
+        method: "POST",
+        headers: simHeaders,
+        body: simBody,
+        redactedCount
+      });
+      const http = buildHttpClientSnippet({
+        url: "https://api.example.com/v1/checkout",
+        method: "POST",
+        headers: simHeaders,
+        body: simBody,
+        expectedStatus: 500,
+        redactedCount,
+        label: "Demo checkout 500 repro"
+      });
       const prompt = buildFixPromptText({
         format: "demo",
         method: "POST",
@@ -1719,6 +1801,8 @@
         format: "demo",
         md,
         pw,
+        curl,
+        http,
         prompt,
         sanitizedHarJson: null,
         redactedCount,
@@ -1726,7 +1810,7 @@
         detectedMethod: "POST",
         detectedStatus: 500,
         detectedUrl: "https://api.example.com/v1/checkout",
-        detectedHeaders: { "content-type": "application/json" },
+        detectedHeaders: simHeaders,
         detectedBody: simBody,
       };
     }
@@ -1777,7 +1861,13 @@
       const demoFileName = document.getElementById("demoFileName");
       if (demoFileName) {
         demoFileName.textContent =
-          currentTab === "pw" ? "repro.spec.ts" : currentTab === "prompt" ? "ai-fix-prompt.md" : "repro-bundle.md";
+          currentTab === "pw"
+            ? "repro.spec.ts"
+            : currentTab === "curl"
+              ? "repro-safe.sh"
+              : currentTab === "prompt"
+                ? "ai-fix-prompt.md"
+                : "repro-bundle.md";
       }
 
       const shieldTitle = document.getElementById("simShieldTitle");
@@ -1816,12 +1906,17 @@
       const harWrap = document.getElementById("harEntryWrap");
       const harSelect = document.getElementById("harEntrySelect");
       const harLabel = document.getElementById("harEntryLabel");
+      const harShowAllEl = document.getElementById("harShowAllToggle");
       if (harWrap && harSelect) {
         const entries = Array.isArray(out.focusEntries) ? out.focusEntries : [];
-        const showMulti = out.format === "har" && entries.length > 1;
+        const allEntries = Array.isArray(out.allEntries) ? out.allEntries : entries;
+        const showMulti = out.format === "har" && (entries.length > 1 || allEntries.length > 1);
         harWrap.classList.toggle("hidden", !showMulti);
+        if (harShowAllEl) harShowAllEl.checked = harShowAllEntries;
         if (harLabel) {
-          harLabel.textContent = lang === "ko" ? `실패 요청 선택 (${entries.length}건):` : `Failing Request (${entries.length}):`;
+          harLabel.textContent = harShowAllEntries
+            ? (lang === "ko" ? `전체 요청 선택 (${entries.length}건):` : `All Requests (${entries.length}):`)
+            : (lang === "ko" ? `실패 요청 선택 (${entries.length}건):` : `Failing Request (${entries.length}):`);
         }
         if (showMulti) {
           const optsHtml = entries
@@ -2061,7 +2156,14 @@
     document.getElementById("downloadSampleBtn")?.addEventListener("click", () => {
       const out = buildOutputs();
       const text = out[currentTab] || out.md;
-      const name = currentTab === "pw" ? "reprosnap-repro.spec.ts" : currentTab === "prompt" ? "reprosnap-ai-prompt.md" : "reprosnap-bug-bundle.md";
+      const name =
+        currentTab === "pw"
+          ? "reprosnap-repro.spec.ts"
+          : currentTab === "curl"
+            ? "reprosnap-safe-curl.sh"
+            : currentTab === "prompt"
+              ? "reprosnap-ai-prompt.md"
+              : "reprosnap-bug-bundle.md";
       triggerLocalDownload(name, text, "text/plain;charset=utf-8");
       showLandingToast(lang === "ko" ? `${name} 로컬 다운로드 완료 ✓` : `Downloaded ${name} locally ✓`);
     });
@@ -2120,11 +2222,26 @@
     }
 
     function buildSafeCurlCommand(out) {
-      const md = String(out.md || "");
-      const urlMatch = md.match(/https?:\/\/[^\s`'")]+/);
-      const safeUrl = urlMatch ? urlMatch[0] : "https://api.example.com/v1/checkout";
-      const method = out.detectedMethod || "POST";
-      return `curl -i -X ${method} '${safeUrl}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Repro-Source: reprosnap-zero-leak'`;
+      if (out?.curl) return out.curl;
+      return buildSafeCurlSnippet({
+        url: out?.detectedUrl || "https://api.example.com/v1/checkout",
+        method: out?.detectedMethod || "POST",
+        headers: out?.detectedHeaders || {},
+        body: out?.detectedBody || "",
+        redactedCount: out?.redactedCount || 0
+      });
+    }
+
+    function buildCurrentHttpSnippet(out) {
+      if (out?.http) return out.http;
+      return buildHttpClientSnippet({
+        url: out?.detectedUrl || "https://api.example.com/v1/checkout",
+        method: out?.detectedMethod || "POST",
+        headers: out?.detectedHeaders || {},
+        body: out?.detectedBody || "",
+        expectedStatus: out?.detectedStatus || 500,
+        redactedCount: out?.redactedCount || 0
+      });
     }
 
     document.getElementById("copyCurlBtn")?.addEventListener("click", async () => {
@@ -2136,6 +2253,24 @@
       } catch {
         showLandingToast(lang === "ko" ? "클립보드 접근 제한 · 아래 코드에서 복사하세요" : "Clipboard unavailable — copy from output box");
       }
+    });
+
+    document.getElementById("copyHttpBtn")?.addEventListener("click", async () => {
+      const out = buildOutputs();
+      const httpText = buildCurrentHttpSnippet(out);
+      try {
+        await navigator.clipboard.writeText(httpText);
+        showLandingToast(lang === "ko" ? "VS Code/JetBrains .http 요청 복사 완료 ✓" : "Copied .http (REST Client) request ✓");
+      } catch {
+        showLandingToast(lang === "ko" ? "클립보드 접근 제한" : "Clipboard unavailable");
+      }
+    });
+
+    document.getElementById("downloadHttpBtn")?.addEventListener("click", () => {
+      const out = buildOutputs();
+      const httpText = buildCurrentHttpSnippet(out);
+      triggerLocalDownload("reprosnap-repro.http", httpText, "text/plain;charset=utf-8");
+      showLandingToast(lang === "ko" ? "reprosnap-repro.http 로컬 저장 완료 ✓" : "Downloaded reprosnap-repro.http ✓");
     });
 
     document.getElementById("copySlackBtn")?.addEventListener("click", async () => {
@@ -2421,6 +2556,11 @@
     });
     document.getElementById("harEntrySelect")?.addEventListener("change", (e) => {
       selectedHarFocusIndex = Math.max(0, Number(e.target.value) || 0);
+      renderSim();
+    });
+    document.getElementById("harShowAllToggle")?.addEventListener("change", (e) => {
+      harShowAllEntries = Boolean(e.target.checked);
+      selectedHarFocusIndex = 0;
       renderSim();
     });
     document.getElementById("langBtn").addEventListener("click", () => {

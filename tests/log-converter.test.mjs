@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { convertRawInput, parseCurlCommand, parseFetchSnippet, sanitizeHarObject } from "../src/core/log-converter.js";
+import {
+  buildHttpClientSnippet,
+  buildSafeCurlSnippet,
+  convertRawInput,
+  parseCurlCommand,
+  parseFetchSnippet,
+  sanitizeHarObject
+} from "../src/core/log-converter.js";
 
 const SAMPLE_HAR = {
   log: {
@@ -240,4 +247,108 @@ test("parseFetchSnippet & convertRawInput support Chrome DevTools Copy as fetch 
   assert.match(out.pw, /"item": "pro_plan"/);
   assert.ok(!out.pw.includes("fetch_cookie_secret"));
   assert.ok(!out.pw.includes("fetchSig12345"));
+});
+
+test("buildSafeCurlSnippet preserves method, safe headers, and shell-escaped --data-raw while stripping sensitive headers", () => {
+  const curl = buildSafeCurlSnippet({
+    url: "https://api.example.com/v2/orders?token=secret_tok_123",
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.rawSig",
+      "cookie": "sid=raw_cookie_val",
+      "x-api-key": "sk-proj-secret1234567890"
+    },
+    body: '{"email":"alice@example.com","note":"it\'s broken"}',
+    redactedCount: 5
+  });
+  assert.match(curl, /^# ReproSnap Zero-Leak cURL \(5 secret\(s\) scrubbed locally/);
+  assert.match(curl, /curl -i -X POST 'https:\/\/api\.example\.com\/v2\/orders\?token=\[REDACTED\]'/);
+  assert.match(curl, /-H 'content-type: application\/json'/);
+  assert.match(curl, /-H 'accept: application\/json'/);
+  assert.match(curl, /--data-raw '.*"note":"it'\\''s broken".*'/);
+  assert.ok(!curl.includes("rawSig"), "must strip Authorization header");
+  assert.ok(!curl.includes("raw_cookie_val"), "must strip Cookie header");
+  assert.ok(!curl.includes("sk-proj-secret1234567890"), "must strip X-API-Key header");
+  assert.ok(!curl.includes("alice@example.com"), "must redact email in body");
+});
+
+test("buildHttpClientSnippet generates VS Code / JetBrains .http request with pretty JSON and zero secrets", () => {
+  const http = buildHttpClientSnippet({
+    url: "https://api.example.com/v2/checkout?api_key=super_secret_key",
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "authorization": "Bearer secret_bearer_token",
+      "cookie": "session=secret_cookie"
+    },
+    body: '{"email":"buyer@example.com","coupon":"SAVE20"}',
+    expectedStatus: 502,
+    redactedCount: 4,
+    label: "Checkout 502"
+  });
+  assert.match(http, /^### Checkout 502 \(observed HTTP 502 · 4 secret\(s\) scrubbed locally\)/);
+  assert.match(http, /\nPOST https:\/\/api\.example\.com\/v2\/checkout\?api_key=\[REDACTED\]\n/);
+  assert.match(http, /content-type: application\/json/i);
+  assert.match(http, /"coupon": "SAVE20"/);
+  assert.ok(!http.includes("secret_bearer_token"));
+  assert.ok(!http.includes("secret_cookie"));
+  assert.ok(!http.includes("buyer@example.com"));
+});
+
+test("convertRawInput exposes safeCurl, httpSnippet, detectedHeaders, and detectedBody for cURL and fetch inputs", () => {
+  const rawCurl = `curl 'https://api.acme.dev/v1/pay' -H 'content-type: application/json' -H 'authorization: Bearer sk-live-9999999999999999' -b 'sid=secret_sid' --data-raw '{"email":"dev@acme.dev","amount":4900}'`;
+  const out = convertRawInput(rawCurl);
+  assert.equal(out.format, "curl");
+  assert.equal(out.detectedHeaders["content-type"], "application/json");
+  assert.match(out.detectedBody, /"amount":4900/);
+  assert.ok(!out.detectedBody.includes("dev@acme.dev"));
+  assert.match(out.safeCurl, /--data-raw/);
+  assert.ok(!out.safeCurl.includes("secret_sid"));
+  assert.ok(!out.safeCurl.includes("sk-live-9999999999999999"));
+  assert.match(out.httpSnippet, /POST https:\/\/api\.acme\.dev\/v1\/pay/);
+  assert.match(out.httpSnippet, /"amount": 4900/);
+});
+
+test("sanitizeHarObject & convertRawInput support showAllEntries to inspect 200 OK HAR requests safely", () => {
+  const harRes = sanitizeHarObject(SAMPLE_HAR);
+  assert.equal(harRes.allEntries.length, 2, "must expose all sanitized HAR entries including 200 OK");
+  assert.equal(harRes.failedEntries.length, 1);
+
+  const outAll = convertRawInput(JSON.stringify(SAMPLE_HAR), { showAllEntries: true, focusIndex: 0 });
+  assert.equal(outAll.focusEntries.length, 2);
+  assert.equal(outAll.detectedMethod, "GET");
+  assert.equal(outAll.detectedStatus, 200);
+  assert.equal(outAll.detectedUrl, "https://app.example.com/api/me");
+  assert.match(outAll.safeCurl, /curl -i -X GET 'https:\/\/app\.example\.com\/api\/me'/);
+  assert.ok(!outAll.safeCurl.includes("top_secret_cookie_123"));
+  assert.ok(!outAll.httpSnippet.includes("top_secret_cookie_123"));
+});
+
+test("buildSafeCurlSnippet applies custom domain/tenant redaction options consistently", () => {
+  const curl = buildSafeCurlSnippet({
+    url: "https://staging.acme-internal.dev/v1/tenants/tenant_42/run",
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: '{"tenant":"tenant_42","host":"staging.acme-internal.dev"}',
+    redactedCount: 3,
+    options: { customTerms: ["staging.acme-internal.dev", "tenant_42"] }
+  });
+  assert.ok(!curl.includes("staging.acme-internal.dev"));
+  assert.ok(!curl.includes("tenant_42"));
+  assert.match(curl, /\[REDACTED_CUSTOM\]/);
+});
+
+test("landing and docs index.html ship Safe cURL tab, .http REST Client export, and HAR All-entries toggle in sync", () => {
+  const root = process.cwd();
+  const landing = fs.readFileSync(path.join(root, "landing/index.html"), "utf8");
+  const docs = fs.readFileSync(path.join(root, "docs/index.html"), "utf8");
+  assert.equal(docs, landing, "docs/index.html must match landing/index.html");
+  assert.match(landing, /id="tabCurl"/);
+  assert.match(landing, /id="copyHttpBtn"/);
+  assert.match(landing, /id="downloadHttpBtn"/);
+  assert.match(landing, /id="harShowAllToggle"/);
+  assert.match(landing, /buildSafeCurlSnippet/);
+  assert.match(landing, /buildHttpClientSnippet/);
 });
