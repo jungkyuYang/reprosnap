@@ -285,7 +285,10 @@ test("SEO/AEO JSON-LD stays synced with visible FAQ (7 Q&As), featureList, and s
   assert.match(landingHtml, /data-i18n="q6"/);
   assert.match(landingHtml, /data-i18n="q7"/);
   const sitemap = fs.readFileSync(path.join(root, "docs/sitemap.xml"), "utf8");
-  assert.match(sitemap, /<lastmod>2026-12-17<\/lastmod>/);
+  assert.match(sitemap, new RegExp(`<lastmod>${appNode.dateModified}<\\/lastmod>`));
+  const privacyHtml = fs.readFileSync(path.join(root, "docs/privacy.html"), "utf8");
+  assert.match(privacyHtml, /<meta name="description"/);
+  assert.match(privacyHtml, /<link rel="canonical" href="https:\/\/jungkyuyang\.github\.io\/reprosnap\/privacy\.html"/);
 });
 
 test("package.json is npm/npx publish-ready with zero-clone bin entries and MIT LICENSE", () => {
